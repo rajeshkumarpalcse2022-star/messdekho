@@ -44,7 +44,7 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => {
-    return response.data;
+    return response;
   },
   (error) => {
     // Handle specific errors
@@ -52,7 +52,11 @@ api.interceptors.response.use(
       // Token expired - clear storage and redirect to login
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/auth';
+      localStorage.removeItem('role');
+      localStorage.removeItem('md_session');
+      // DEBUG: suppress automatic redirect to /auth while debugging auth flow
+      // window.location.href = '/auth';
+      console.warn('DEBUG: api would redirect to /auth (suppressed)');
     }
 
     return Promise.reject(error.response?.data || error.message);

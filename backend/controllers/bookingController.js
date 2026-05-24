@@ -2,8 +2,31 @@
 // BOOKING CONTROLLER
 // ============================================
 
+const mongoose = require('mongoose');
 const { Booking, PG, User } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
+
+const safeId = (value) => {
+  if (value == null) return '';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  if (value instanceof mongoose.Types.ObjectId || value?._bsontype === 'ObjectId') {
+    return value.toString();
+  }
+
+  if (typeof value === 'object') {
+    if (value._id != null && value._id !== value) return safeId(value._id);
+    if (typeof value.toString === 'function' && value.toString !== Object.prototype.toString) {
+      return value.toString();
+    }
+  }
+
+  return '';
+};
+
+const sameId = (left, right) => safeId(left) === safeId(right);
 
 // ============================================
 // CREATE BOOKING (User only)
@@ -11,7 +34,9 @@ const { AppError } = require('../middleware/errorHandler');
 
 exports.createBooking = async (req, res, next) => {
   try {
-    const { pgId, checkInDate, checkOutDate, roomsBooked, guestName, guestEmail, guestPhone, specialRequirements } = req.body;
+    const { pgId, checkInDate, checkOutDate, roomsBooked, guestName, guestEmail, guestPhone, specialRequirements, totalPrice: clientTotalPrice } = req.body;
+
+    console.log('REQ BODY:', req.body);
 
     // Validate dates
     const checkin = new Date(checkInDate);
@@ -31,14 +56,19 @@ exports.createBooking = async (req, res, next) => {
       return next(new AppError('This PG is not approved yet', 400));
     }
 
-    // Check availability
+    console.log('AVAILABILITY CHECK - PG:', { pgId, checkinDate: checkin.toISOString(), checkoutDate: (checkout || new Date(checkin.getTime() + 24 * 60 * 60 * 1000)).toISOString() });
+
+    // Check availability - ONLY approved bookings block dates
     const isAvailable = await Booking.checkAvailability(
       pgId,
       checkin,
       checkout || new Date(checkin.getTime() + 24 * 60 * 60 * 1000)
     );
 
+    console.log('AVAILABILITY RESULT:', isAvailable ? 'AVAILABLE' : 'BLOCKED BY APPROVED BOOKING');
+
     if (!isAvailable) {
+      console.log('BOOKING REJECTED: PG not available (approved booking exists for these dates)');
       return next(new AppError('PG is not available for selected dates', 400));
     }
 
@@ -47,27 +77,45 @@ exports.createBooking = async (req, res, next) => {
       return next(new AppError(`Only ${pg.roomsAvailable} rooms available`, 400));
     }
 
-    // Calculate number of days
-    let numberOfDays = 1;
-    if (checkout) {
-      numberOfDays = Math.ceil((checkout - checkin) / (1000 * 60 * 60 * 24));
-    }
+    // Calculate pricing with daily rate logic
+    const monthlyRent = pg.price || 0;
+    const dailyRent = Math.round(monthlyRent / 30);
+    
+    // Calculate total days from check-in to today (or to checkout if provided)
+    const endDate = checkout || new Date();
+    const diffTime = Math.abs(endDate - checkin);
+    const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    // Calculate stay price and total with fixed deposit
+    const stayPrice = dailyRent * totalDays;
+    const refundableDeposit = 1000;
+    const totalPrice = stayPrice + refundableDeposit;
 
     // Create booking
-    const booking = await Booking.create({
+    const bookingData = {
       user: req.user._id,
+      owner: pg.owner,
       pg: pgId,
       checkInDate: checkin,
       checkOutDate: checkout,
       roomsBooked,
-      numberOfDays,
-      pricePerDay: pg.price,
+      numberOfDays: totalDays,
+      pricePerDay: dailyRent,
+      dailyRent,
+      totalDays,
+      stayPrice,
+      refundableDeposit,
+      totalPrice,
       guestName,
       guestEmail,
       guestPhone,
       specialRequirements,
       status: 'pending'
-    });
+    };
+
+    console.log('Creating booking with data:', { owner: bookingData.owner, pgOwner: pg.owner, pgId });
+
+    const booking = await Booking.create(bookingData);
 
     // Populate details
     await booking.populate('pg', 'title location price');
@@ -92,35 +140,17 @@ exports.createBooking = async (req, res, next) => {
 
 exports.getUserBookings = async (req, res, next) => {
   try {
-    const { status, page = 1, limit = 10 } = req.query;
+    const bookings = await Booking.find({
+      user: req.user.id
+    })
+      .populate('pg')
+      .populate('owner', 'name email')
+      .sort({ createdAt: -1 });
 
-    // Build filter
-    const filter = { user: req.user._id };
-    if (status) {
-      filter.status = status;
-    }
-
-    // Pagination
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-    const total = await Booking.countDocuments(filter);
-
-    // Get bookings
-    const bookings = await Booking.find(filter)
-      .populate('pg', 'title location price city images')
-      .sort('-checkInDate')
-      .skip(skip)
-      .limit(parseInt(limit));
-
-    res.status(200).json({
-      status: 'success',
-      data: {
-        bookings,
-        pagination: {
-          total,
-          pages: Math.ceil(total / parseInt(limit)),
-          currentPage: parseInt(page)
-        }
-      }
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      bookings
     });
 
   } catch (error) {
@@ -144,8 +174,16 @@ exports.getBookingDetails = async (req, res, next) => {
       return next(new AppError('Booking not found', 404));
     }
 
+    console.log('BOOKING OBJECT:', {
+      id: booking?._id,
+      status: booking?.status,
+      userId: booking?.user?._id || booking?.user,
+      pgId: booking?.pg?._id || booking?.pg,
+      ownerId: booking?.owner?._id || booking?.owner
+    });
+
     // Check authorization
-    if (booking.user._id.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (!sameId(booking?.user?._id, req.user?._id) && req.user?.role !== 'admin') {
       return next(new AppError('Not authorized to view this booking', 403));
     }
 
@@ -174,8 +212,16 @@ exports.cancelBooking = async (req, res, next) => {
       return next(new AppError('Booking not found', 404));
     }
 
+    console.log('BOOKING OBJECT:', {
+      id: booking?._id,
+      status: booking?.status,
+      userId: booking?.user?._id || booking?.user,
+      pgId: booking?.pg?._id || booking?.pg,
+      ownerId: booking?.owner?._id || booking?.owner
+    });
+
     // Check authorization
-    if (booking.user._id.toString() !== req.user._id.toString()) {
+    if (!sameId(booking?.user?._id, req.user?._id)) {
       return next(new AppError('Not authorized to cancel this booking', 403));
     }
 
@@ -211,8 +257,16 @@ exports.addReview = async (req, res, next) => {
       return next(new AppError('Booking not found', 404));
     }
 
+    console.log('BOOKING OBJECT:', {
+      id: booking?._id,
+      status: booking?.status,
+      userId: booking?.user?._id || booking?.user,
+      pgId: booking?.pg?._id || booking?.pg,
+      ownerId: booking?.owner?._id || booking?.owner
+    });
+
     // Check authorization
-    if (booking.user._id.toString() !== req.user._id.toString()) {
+    if (!sameId(booking?.user?._id, req.user?._id)) {
       return next(new AppError('Not authorized to review this booking', 403));
     }
 
@@ -297,23 +351,162 @@ exports.confirmBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const booking = await Booking.findById(id).populate('pg');
+    const booking = await Booking.findById(id).populate('pg', 'title owner');
 
     if (!booking) {
       return next(new AppError('Booking not found', 404));
     }
 
+    console.log('BOOKING OBJECT:', {
+      id: booking?._id,
+      status: booking?.status,
+      userId: booking?.user?._id || booking?.user,
+      pgId: booking?.pg?._id || booking?.pg,
+      ownerId: booking?.owner?._id || booking?.owner
+    });
+
     // Check if user is the owner of the PG
-    if (booking.pg.owner.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (!sameId(booking?.pg?.owner, req.user?._id) && req.user?.role !== 'admin') {
       return next(new AppError('Not authorized to confirm this booking', 403));
     }
 
     await booking.confirmBooking();
 
     res.status(200).json({
-      status: 'success',
-      message: 'Booking confirmed successfully',
-      data: { booking }
+      success: true,
+      message: 'Booking confirmed'
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ============================================
+// APPROVE BOOKING (Owner)
+// ============================================
+
+exports.approveBooking = async (req, res) => {
+  try {
+
+    const bookingId = req.params.id;
+
+    const booking = await Booking.findById(bookingId);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found"
+      });
+    }
+
+    const pg = await PG.findById(booking.pg);
+
+    if (!pg) {
+      return res.status(404).json({
+        success: false,
+        message: "PG not found"
+      });
+    }
+
+    // REQUIRED FIELD
+    const monthlyRent = pg.price || 0;
+
+    if (!booking.totalDays) {
+      const moveIn = new Date(booking.checkInDate);
+      const checkOut = new Date(booking.checkOutDate);
+      const diffTime = Math.abs(checkOut - moveIn);
+      booking.totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    if (!booking.dailyRent) {
+      booking.dailyRent = Math.round(monthlyRent / 30);
+    }
+
+    if (!booking.stayPrice) {
+      booking.stayPrice = booking.dailyRent * booking.totalDays;
+    }
+
+    if (!booking.refundableDeposit) {
+      booking.refundableDeposit = 1000;
+    }
+
+    if (!booking.totalPrice) {
+      booking.totalPrice = booking.stayPrice + booking.refundableDeposit;
+    }
+
+    booking.owner = pg.owner;
+
+    if (!sameId(booking.owner, req.user?._id) && req.user?.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to approve this booking'
+      });
+    }
+
+    booking.status = "approved";
+
+    console.log("BOOKING BEFORE SAVE:", booking);
+
+    await booking.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking approved successfully",
+      booking
+    });
+
+  } catch (error) {
+
+    console.error("APPROVE ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+// ============================================
+// REJECT BOOKING (Owner)
+// ============================================
+
+exports.rejectBooking = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    console.log('Reject booking - Owner ID:', req.user._id, 'Booking ID:', id);
+
+    const booking = await Booking.findById(id).populate('pg', 'title owner');
+
+    if (!booking) {
+      return next(new AppError('Booking not found', 404));
+    }
+
+    console.log('BOOKING OBJECT:', {
+      id: booking?._id,
+      status: booking?.status,
+      userId: booking?.user?._id || booking?.user,
+      pgId: booking?.pg?._id || booking?.pg,
+      ownerId: booking?.owner?._id || booking?.owner
+    });
+
+    // Check if user is the owner
+    if (!sameId(booking?.owner, req.user?._id) && req.user?.role !== 'admin') {
+      return next(new AppError('Not authorized to reject this booking', 403));
+    }
+
+    // Update status to cancelled (rejected)
+    booking.status = 'cancelled';
+    booking.cancellationReason = reason || 'Rejected by owner';
+    booking.cancelledAt = new Date();
+    booking.cancelledBy = 'owner';
+    await booking.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Booking rejected'
     });
 
   } catch (error) {

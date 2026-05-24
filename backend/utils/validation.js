@@ -43,6 +43,7 @@ const createPGSchema = Joi.object({
   roomsAvailable: Joi.number().required().min(1),
   type: Joi.string().valid('PG', 'Mess', 'Hostel', 'Shared').default('PG'),
   occupancy: Joi.string().valid('Single', 'Double', 'Triple', 'Multiple').default('Single'),
+  image: Joi.string().uri().allow(''),
   images: Joi.array().items(Joi.string()).default([]),
   facilities: Joi.array().items(
     Joi.string().valid(
@@ -62,6 +63,7 @@ const updatePGSchema = Joi.object({
   roomsAvailable: Joi.number().min(1),
   type: Joi.string().valid('PG', 'Mess', 'Hostel', 'Shared'),
   occupancy: Joi.string().valid('Single', 'Double', 'Triple', 'Multiple'),
+  image: Joi.string().uri().allow(''),
   facilities: Joi.array().items(
     Joi.string().valid(
       'Wifi', 'AC', 'Bed', 'Cupboard', 'Desk', 'Attached Bathroom',

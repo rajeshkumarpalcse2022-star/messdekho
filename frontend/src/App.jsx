@@ -12,8 +12,10 @@ import OwnerDashboard from "@/pages/OwnerDashboard";
 import OwnerAddEditPG from "@/pages/OwnerAddEditPG";
 import OwnerBookings from "@/pages/OwnerBookings";
 import AdminDashboard from "@/pages/AdminDashboard";
+import AdminHomepageCities from "@/pages/admin/AdminHomepageCities";
 import Chat from "@/pages/Chat";
 import Call from "@/pages/Call";
+import SupportPage from "@/pages/SupportPage";
 
 function App() {
   return (
@@ -24,11 +26,13 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/listings" element={<PGListing />} />
+            <Route path="/stays" element={<PGListing />} />
             <Route path="/search" element={<PGListing />} />
             <Route path="/pg/:id" element={<PGDetails />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/call" element={<Call />} />
+            <Route path="/support" element={<SupportPage />} />
             <Route
               path="/my-bookings"
               element={
@@ -82,6 +86,14 @@ function App() {
               element={
                 <ProtectedRoute roles={["admin"]}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/homepage-cities"
+              element={
+                <ProtectedRoute roles={["admin"]}>
+                  <AdminHomepageCities />
                 </ProtectedRoute>
               }
             />

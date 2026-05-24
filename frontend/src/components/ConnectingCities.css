@@ -7,10 +7,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
-  background: #ffffff;
-  border-radius: 28px;
-  overflow: hidden;
-  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.1);
+  background: transparent;
+  border-radius: 0;
+  overflow: visible; /* allow city labels to overflow the map area */
+  box-shadow: none;
   max-width: 100%;
 }
 
@@ -18,8 +18,10 @@
   position: relative;
   width: 100%;
   aspect-ratio: 680 / 580;
-  background: #ffffff;
-  overflow: hidden;
+  background: transparent;
+  overflow: visible; /* ensure labels are not clipped */
+  padding-bottom: 26px; /* extra space under map for labels */
+  transform: translateX(-9%); /* shift map slightly left for better balance */
 }
 
 /* ─── Dot canvas (world map) ─── */
@@ -44,8 +46,8 @@
 /* ─── Radial glow behind logo ─── */
 .center-glow {
   position: absolute;
-  left: 340px;
-  top: 285px;
+  left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
   width: 240px;
   height: 240px;
@@ -75,8 +77,8 @@
 /* ─── Center logo circle ─── */
 .center-logo {
   position: absolute;
-  left: 340px;
-  top: 285px;
+  left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
   width: 120px;
   height: 120px;
@@ -229,67 +231,59 @@
 /* ═══════════════════════════════════════════════════════════════════════════════════════ */
 
 .content-section {
+  position: relative;
   display: flex;
-  align-items: stretch;
-  background: #ffffff;
-  padding: 32px;
-  overflow-y: auto;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at top left, rgba(16, 185, 129, 0.08), transparent 34%),
+    radial-gradient(circle at bottom right, rgba(34, 197, 94, 0.08), transparent 30%),
+    linear-gradient(135deg, #ffffff 0%, #f8fffb 52%, #f4fbf7 100%);
+  padding: clamp(32px, 4vw, 56px);
+  overflow: hidden;
 }
 
 .content-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 9999px;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  background: rgba(16, 185, 129, 0.08);
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #15803d;
-  width: fit-content;
-}
-
-.badge-icon {
-  width: 14px;
-  height: 14px;
+  justify-content: center;
+  gap: 22px;
+  width: min(100%, 34rem);
 }
 
 .heading {
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: #111827;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: clamp(2.05rem, 4vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  color: #0f172a;
   margin: 0;
   padding: 0;
 }
 
-.heading-secondary {
-  color: #374151;
+.heading-line {
+  color: #334155;
+  font-weight: 700;
 }
 
-.heading-gradient {
-  background: linear-gradient(to right, #059669, #10b981);
+.heading-highlight {
+  background: linear-gradient(90deg, #059669 0%, #10b981 55%, #34d399 100%);
   -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
   background-clip: text;
+  -webkit-text-fill-color: transparent;
   font-weight: 900;
 }
 
 .description {
-  font-size: 15px;
-  line-height: 1.6;
-  color: #4b5563;
+  max-width: 30rem;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: #526072;
   margin: 0;
   padding: 0;
 }
@@ -298,105 +292,158 @@
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 12px;
-  background: rgba(16, 185, 129, 0.04);
-  border: 1px solid rgba(16, 185, 129, 0.1);
-  border-radius: 16px;
-  padding: 24px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.07);
+  backdrop-filter: blur(12px);
 }
 
 .stat-item {
   text-align: center;
-  transition: all 0.3s ease;
+  padding: 6px 10px;
+  border-radius: 16px;
+  transition:
+    transform 0.28s ease,
+    box-shadow 0.28s ease,
+    background 0.28s ease;
 }
 
 .stat-item:hover {
-  transform: scale(1.05);
+  transform: translateY(-4px);
+  background: rgba(16, 185, 129, 0.06);
+  box-shadow: 0 12px 24px rgba(16, 185, 129, 0.12);
 }
 
 .stat-divider {
-  border-left: 1px solid rgba(16, 185, 129, 0.2);
-  border-right: 1px solid rgba(16, 185, 129, 0.2);
+  border-left: 1px solid rgba(16, 185, 129, 0.16);
+  border-right: 1px solid rgba(16, 185, 129, 0.16);
 }
 
 .stat-number {
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 900;
-  color: #10b981;
-  margin: 0 0 8px 0;
+  color: #059669;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.03em;
+  text-shadow: 0 8px 18px rgba(5, 150, 105, 0.15);
 }
 
 .stat-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: #4b5563;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
   margin: 0;
-}
-
-.cities-list-section {
-  border-top: 1px solid #e5e7eb;
-  padding-top: 24px;
-}
-
-.cities-list-heading {
-  font-size: 13px;
-  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #111827;
-  margin: 0 0 16px 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
-.cities-list-icon {
-  width: 16px;
-  height: 16px;
-  color: #10b981;
+.content-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(24px);
+  pointer-events: none;
+  opacity: 0.85;
 }
 
-.cities-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.content-glow-a {
+  left: -48px;
+  top: 24px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0) 70%);
+  animation: content-float 9s ease-in-out infinite;
 }
 
-.city-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  transition: all 0.2s ease;
-  cursor: pointer;
+.content-glow-b {
+  right: -60px;
+  bottom: 6px;
+  width: 240px;
+  height: 240px;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0) 70%);
+  animation: content-float-reverse 11s ease-in-out infinite;
 }
 
-.city-item:hover {
-  background: rgba(16, 185, 129, 0.08);
+.content-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
-.city-dot-small {
+.content-particle {
+  position: absolute;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.18);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.18);
+  animation: particle-drift 7s ease-in-out infinite;
+}
+
+.particle-a {
+  left: 10%;
+  top: 16%;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: #15803d;
-  flex-shrink: 0;
 }
 
-.city-item:hover .city-dot-small {
-  transform: scale(2);
-  transition: transform 0.2s ease;
+.particle-b {
+  left: 22%;
+  bottom: 18%;
+  width: 8px;
+  height: 8px;
+  animation-delay: 1.2s;
 }
 
-.city-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: #374151;
-  transition: color 0.2s ease;
+.particle-c {
+  right: 18%;
+  top: 28%;
+  width: 5px;
+  height: 5px;
+  animation-delay: 2.1s;
 }
 
-.city-item:hover .city-name {
-  color: #10b981;
+.particle-d {
+  right: 12%;
+  bottom: 24%;
+  width: 7px;
+  height: 7px;
+  animation-delay: 0.7s;
+}
+
+@keyframes content-float {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+
+  50% {
+    transform: translateY(10px) scale(1.04);
+  }
+}
+
+@keyframes content-float-reverse {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+
+  50% {
+    transform: translateY(-12px) scale(1.06);
+  }
+}
+
+@keyframes particle-drift {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.35;
+  }
+
+  50% {
+    transform: translateY(-14px);
+    opacity: 0.9;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════ */
@@ -417,7 +464,11 @@
   }
 
   .heading {
-    font-size: 24px;
+    font-size: 2rem;
+  }
+
+  .content-inner {
+    width: min(100%, 38rem);
   }
 }
 
@@ -436,28 +487,31 @@
   }
 
   .content-inner {
-    gap: 16px;
+    gap: 18px;
+    width: 100%;
   }
 
   .heading {
-    font-size: 20px;
+    gap: 2px;
   }
 
   .description {
     font-size: 14px;
+    line-height: 1.7;
   }
 
   .stats-section {
     grid-template-columns: 1fr;
     padding: 16px;
-    gap: 8px;
+    gap: 10px;
   }
 
   .stat-divider {
     border: none;
   }
 
-  .cities-grid {
-    grid-template-columns: 1fr 1fr 1fr;
+  .content-glow-a,
+  .content-glow-b {
+    opacity: 0.6;
   }
 }

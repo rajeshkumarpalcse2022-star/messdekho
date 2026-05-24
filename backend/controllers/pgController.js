@@ -5,6 +5,17 @@
 const { PG, User, Booking } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 
+const safeId = (value) => {
+  if (value == null) return '';
+  if (typeof value === 'object') {
+    if (value._id != null) return safeId(value._id);
+    return String(value);
+  }
+  return String(value);
+};
+
+const sameId = (left, right) => safeId(left) === safeId(right);
+
 // ============================================
 // CREATE PG (Owner only)
 // ============================================
@@ -22,7 +33,7 @@ exports.createPG = async (req, res, next) => {
     }
 
     // Get images from upload middleware
-    const images = req.uploadedImageUrls || req.body.images || [];
+    const images = req.uploadedImageUrls || req.body.images || (req.body.image ? [req.body.image] : []);
 
     // Create PG
     const pg = await PG.create({
@@ -170,7 +181,7 @@ exports.updatePG = async (req, res, next) => {
     }
 
     // Check authorization
-    if (pg.owner.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (!sameId(pg?.owner, req.user?._id) && req.user?.role !== 'admin') {
       return next(new AppError('Not authorized to update this PG', 403));
     }
 
@@ -187,6 +198,14 @@ exports.updatePG = async (req, res, next) => {
     // Add new images if uploaded
     if (req.uploadedImageUrls) {
       pg.images = [...pg.images, ...req.uploadedImageUrls];
+    }
+
+    if (Array.isArray(req.body.images) && req.body.images.length > 0) {
+      pg.images = [...pg.images, ...req.body.images.filter(Boolean)];
+    }
+
+    if (req.body.image) {
+      pg.images = [...pg.images, req.body.image].filter(Boolean);
     }
 
     await pg.save();
@@ -218,7 +237,7 @@ exports.deletePG = async (req, res, next) => {
     }
 
     // Check authorization
-    if (pg.owner.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (!sameId(pg?.owner, req.user?._id) && req.user?.role !== 'admin') {
       return next(new AppError('Not authorized to delete this PG', 403));
     }
 

@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "predev": "node scripts/cleanup-port-8000.js",
     "dev": "nodemon server.js",
     "test": "jest --watchAll",
     "test-db": "node utils/testDB.js"

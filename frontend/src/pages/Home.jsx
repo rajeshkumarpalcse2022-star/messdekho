@@ -1,155 +1,204 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ConnectingCities } from "@/components/ConnectingCities";
-import { PGCard } from "@/components/PGCard";
 import { ExpertHelpWidget } from "@/components/ExpertHelpWidget";
+import { PGCard } from "@/components/PGCard";
 import { SearchBar } from "@/components/search/SearchBar";
-import { dataStore } from "@/context/AuthContext";
 import { pgService } from "@/services/pgService";
-import { CITIES } from "@/data/mockData";
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, IndianRupee, ShieldCheck, Soup, Sparkles, Star, Users, Users2 } from "lucide-react";
+import { getPGImageUrl, getPGImages } from "@/utils/pgImage";
+import { SEED_PGS } from "@/data/mockData";
+import promoBanner from "../assets/promo-banner.png";
+import PopularStaysCarousel from "@/components/PopularStaysCarousel";
+import CityExploreCarousel from "@/components/CityExploreCarousel";
+import { ArrowRight, Building2, ChevronLeft, ChevronRight, Clock, IndianRupee, Landmark, MapPin, Mountain, ShieldCheck, Soup, Sparkles, Star, Users, Users2, Waves } from "lucide-react";
 
-const HERO_IMG = "https://images.unsplash.com/photo-1617341623760-1919df79274c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNTl8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBhcGFydG1lbnQlMjBidWlsZGluZyUyMGV4dGVyaW9yfGVufDB8fHx8MTc3NjYyODQ0Mnww&ixlib=rb-4.1.0&q=85";
+const HERO_IMG = "https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&dpr=2&w=3200&q=95";
 const STUDENTS_IMG = "https://images.pexels.com/photos/6684600/pexels-photo-6684600.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
 const FOOD_IMG = "https://images.pexels.com/photos/5775684/pexels-photo-5775684.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940";
 
-// City image mapping with preferred primary (Wikimedia) urls where possible.
-// We also provide a picsum.photos fallback (seeded per city) in case external hosts are blocked.
-const CITY_IMAGES = {
-  Bengaluru: {
-    primary:
-      "https://upload.wikimedia.org/wikipedia/commons/6/60/Vidhana_Soudha%2C_Bengaluru.jpg",
-  },
-  Mumbai: {
-    primary:
+const POPULAR_CITY_CARDS = [
+  {
+    label: "Mumbai",
+    query: "Mumbai",
+    countKeys: ["Mumbai"],
+    image:
       "https://upload.wikimedia.org/wikipedia/commons/1/10/Gateway_of_India_%28Mumbai%29_03.jpg",
+    icon: Landmark,
+    accent: "#8b5cf6",
+    badgeTint: "text-violet-600",
+    badgeBg: "bg-violet-50",
   },
-  Pune: {
-    primary:
-      "https://upload.wikimedia.org/wikipedia/commons/9/9f/Pune_skyline.jpg",
+  {
+    label: "Pune",
+    query: "Pune",
+    countKeys: ["Pune"],
+    image: "https://upload.wikimedia.org/wikipedia/commons/9/9f/Pune_skyline.jpg",
+    icon: Building2,
+    accent: "#22c55e",
+    badgeTint: "text-emerald-600",
+    badgeBg: "bg-emerald-50",
   },
-  Delhi: {
-    primary:
+  {
+    label: "Delhi",
+    query: "Delhi",
+    countKeys: ["Delhi"],
+    image:
       "https://upload.wikimedia.org/wikipedia/commons/4/4f/India_Gate_in_New_Delhi_03-2016.jpg",
+    icon: Landmark,
+    accent: "#f97316",
+    badgeTint: "text-orange-500",
+    badgeBg: "bg-orange-50",
   },
-  Chennai: {
-    primary:
+  {
+    label: "Chennai",
+    query: "Chennai",
+    countKeys: ["Chennai"],
+    image:
       "https://upload.wikimedia.org/wikipedia/commons/6/69/Marina_Beach_Chennai_%28cropped%29.jpg",
+    icon: Waves,
+    accent: "#3b82f6",
+    badgeTint: "text-blue-500",
+    badgeBg: "bg-blue-50",
   },
-  Hyderabad: {
-    primary:
-      "https://upload.wikimedia.org/wikipedia/commons/8/8d/Charminar%2C_Hyderabad.jpg",
+  {
+    label: "Hyderabad",
+    query: "Hyderabad",
+    countKeys: ["Hyderabad"],
+    image: "https://upload.wikimedia.org/wikipedia/commons/8/8d/Charminar%2C_Hyderabad.jpg",
+    icon: Landmark,
+    accent: "#fb7185",
+    badgeTint: "text-rose-500",
+    badgeBg: "bg-rose-50",
   },
+  {
+    label: "Kolkata",
+    query: "Kolkata",
+    countKeys: ["Kolkata"],
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/8/8c/Victoria_Memorial%2C_Kolkata%2C_2022.jpg",
+    icon: Mountain,
+    accent: "#14b8a6",
+    badgeTint: "text-cyan-600",
+    badgeBg: "bg-cyan-50",
+  },
+  {
+    label: "Bangalore",
+    query: "Bengaluru",
+    countKeys: ["Bengaluru", "Bangalore"],
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/6/60/Vidhana_Soudha%2C_Bengaluru.jpg",
+    icon: Building2,
+    accent: "#ec4899",
+    badgeTint: "text-pink-500",
+    badgeBg: "bg-pink-50",
+  },
+];
+
+const getCityCount = (safePGs, countKeys) => {
+  return safePGs.filter((pg) => countKeys.includes(pg.city)).length;
 };
 
-// City Carousel Component
-function CityCarousel({ cities, nav, safePGs }) {
-  const scrollRef = useRef(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
+// Compact feature cards for the Why Choose section
+const FEATURES = [
+  { title: 'Verified Owners', desc: 'Every owner is KYC-verified; we run background checks on premises safety.', icon: ShieldCheck, accent: 'emerald' },
+  { title: 'Mess Certified', desc: 'Weekly audits ensure quality meals and hygienic standards.', icon: Soup, accent: 'orange' },
+  { title: 'Real Reviews', desc: "Only residents who've stayed 30+ days can leave verified reviews.", icon: Star, accent: 'blue' },
+  { title: 'Fair Pricing', desc: 'No hidden fees. No brokerage. Lock rent for up to 12 months.', icon: IndianRupee, accent: 'pink' },
+  { title: '24/7 Support', desc: 'Round-the-clock customer support for all your queries and concerns.', icon: Clock, accent: 'purple' },
+  { title: 'Community', desc: '40k+ happy residents and growing community of hostel dwellers.', icon: Users2, accent: 'yellow' },
+];
 
-  const checkScroll = () => {
-    if (scrollRef.current) {
-      setCanScrollLeft(scrollRef.current.scrollLeft > 0);
-      setCanScrollRight(
-        scrollRef.current.scrollLeft <
-          scrollRef.current.scrollWidth - scrollRef.current.clientWidth - 10
-      );
-    }
+const FEATURED_STAY_LIMIT = 8;
+
+const normalizeStay = (pg) => {
+  const id = pg?._id || pg?.id || pg?.slug || `${pg?.title || 'pg'}-${pg?.city || 'india'}`;
+  const facilities = Array.isArray(pg?.facilities) ? pg.facilities : [];
+  const rating = typeof pg?.rating === "number" ? pg.rating : Number(pg?.rating || 0);
+
+  return {
+    ...pg,
+    _id: id,
+    id,
+    title: pg?.title || "Premium Stay",
+    city: pg?.city || "India",
+    location: pg?.location || pg?.address || "Verified location",
+    images: getPGImages(pg, STUDENTS_IMG),
+    facilities,
+    rating,
+    price: Number(pg?.price || 0),
+    verified: true,
   };
+};
 
-  useEffect(() => {
-    checkScroll();
-    window.addEventListener("resize", checkScroll);
-    return () => window.removeEventListener("resize", checkScroll);
-  }, []);
+const getLiveStayFeed = (items) => {
+  const premiumSorted = [...items]
+    .filter((pg) => pg.isApproved !== false && pg.isActive !== false)
+    .sort((a, b) => {
+      const aFeatured = a.featured ? 1 : 0;
+      const bFeatured = b.featured ? 1 : 0;
+      if (bFeatured !== aFeatured) return bFeatured - aFeatured;
+      if (b.rating !== a.rating) return b.rating - a.rating;
+      if (b.bookingsCount !== a.bookingsCount) return b.bookingsCount - a.bookingsCount;
+      return b.createdAt - a.createdAt;
+    });
 
-  const scroll = (direction) => {
-    if (scrollRef.current) {
-      const amount = 320;
-      scrollRef.current.scrollBy({
-        left: direction === "left" ? -amount : amount,
-        behavior: "smooth",
-      });
-      setTimeout(checkScroll, 300);
+  const buckets = new Map();
+  premiumSorted.forEach((pg) => {
+    if (!buckets.has(pg.city)) buckets.set(pg.city, []);
+    buckets.get(pg.city).push(pg);
+  });
+
+  const cityOrder = Array.from(buckets.keys());
+  const mixedFeed = [];
+
+  while (mixedFeed.length < FEATURED_STAY_LIMIT) {
+    let added = false;
+    for (const city of cityOrder) {
+      const bucket = buckets.get(city);
+      if (bucket?.length) {
+        mixedFeed.push(bucket.shift());
+        added = true;
+        if (mixedFeed.length === FEATURED_STAY_LIMIT) break;
+      }
     }
-  };
+    if (!added) break;
+  }
 
+  return mixedFeed;
+};
+
+const getDemoStayFeed = () => {
+  return SEED_PGS.filter((pg) => pg.status === "approved")
+    .map((pg) => normalizeStay({ ...pg, isApproved: true, isActive: true }))
+    .sort((a, b) => {
+      const aFeatured = a.featured ? 1 : 0;
+      const bFeatured = b.featured ? 1 : 0;
+      if (bFeatured !== aFeatured) return bFeatured - aFeatured;
+      if (b.rating !== a.rating) return b.rating - a.rating;
+      return b.createdAt - a.createdAt;
+    })
+    .slice(0, FEATURED_STAY_LIMIT);
+};
+
+function FeaturedStayCard({ pg, index = 0 }) {
   return (
-    <div className="relative">
-      {/* Scrollable Container */}
-      <div
-        ref={scrollRef}
-        onScroll={checkScroll}
-        className="flex gap-6 overflow-x-auto scroll-smooth pb-4 no-scrollbar px-2"
-      >
-        {cities.map((city) => (
-          <button
-            key={city}
-            onClick={() => nav(`/listings?city=${city}`)}
-            className="group relative flex-shrink-0 w-64 h-44 overflow-hidden rounded-2xl bg-transparent transform transition-shadow duration-300 hover:shadow-2xl"
-            data-testid={`city-carousel-${city.toLowerCase()}`}
-            aria-label={`Open listings for ${city}`}
-          >
-            {/* Image with robust fallback */}
-            <img
-              src={CITY_IMAGES[city]?.primary || `https://picsum.photos/seed/${city.toLowerCase()}/800/600`}
-              alt={city}
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-              onError={(e) => {
-                // fallback to picsum seeded image to ensure visibility
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = `https://picsum.photos/seed/${city.toLowerCase()}/800/600`;
-              }}
-            />
-
-            {/* Subtle dark gradient for text contrast */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
-
-            {/* Text badge at bottom-left for strong contrast */}
-            <div className="absolute left-4 bottom-4 right-4 flex items-center justify-between">
-              <div className="bg-black/60 backdrop-blur rounded-md px-3 py-2">
-                <h3 className="font-heading text-lg font-semibold text-white drop-shadow">{city}</h3>
-                <p className="text-xs text-white/90">{safePGs.filter((p) => p.city === city).length} properties</p>
-              </div>
-              <div className="ml-3 rounded-full bg-white/90 p-2 shadow-md">
-                <ChevronRight className="h-4 w-4 text-gray-800" />
-              </div>
-            </div>
-
-            {/* Rounded border and soft outline */}
-            <div className="absolute inset-0 rounded-2xl ring-1 ring-white/20 pointer-events-none" />
-          </button>
-        ))}
-      </div>
-
-      {/* Navigation Buttons */}
-      {canScrollLeft && (
-        <button
-          onClick={() => scroll("left")}
-          className="absolute left-2 top-1/2 -translate-y-1/2 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-xl text-gray-800 transition-transform hover:-translate-x-1 active:scale-95"
-          aria-label="Scroll left"
-          data-testid="carousel-prev"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-      )}
-
-      {canScrollRight && (
-        <button
-          onClick={() => scroll("right")}
-          className="absolute right-2 top-1/2 -translate-y-1/2 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-xl text-gray-800 transition-transform hover:translate-x-1 active:scale-95"
-          aria-label="Scroll right"
-          data-testid="carousel-next"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      )}
-    </div>
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.5, delay: index * 0.04 }}
+      className="group h-full min-w-[82vw] sm:min-w-0"
+    >
+      <PGCard pg={pg} index={index} />
+    </motion.div>
   );
 }
+
+// City Carousel Component
+
 
 export default function Home() {
   const nav = useNavigate();
@@ -159,12 +208,9 @@ export default function Home() {
   useEffect(() => {
     const fetchPGs = async () => {
       try {
-        const res = await pgService.getAllPGs();
-        console.log("FULL RESPONSE:", res);
-        console.log("DATA:", res.data);
-        console.log("PG ARRAY:", res.data.data.pgs);
-        setPGs(res.data.data.pgs || []);
-        console.log("STATE PGS:", pgs);
+        const res = await pgService.getAllPGs({ limit: 50, sort: "-rating,-bookingsCount,-createdAt" });
+        const fetchedPGs = res?.data?.data?.pgs || res?.data?.pgs || [];
+        setPGs(fetchedPGs);
       } catch (err) {
         console.error("Failed to fetch PGs:", err);
         setPGs([]);
@@ -177,168 +223,238 @@ export default function Home() {
   }, []);
 
   const safePGs = Array.isArray(pgs) ? pgs : [];
+  const featuredPGs = useMemo(() => {
+    const normalized = safePGs.map(normalizeStay);
+    const liveFeed = getLiveStayFeed(normalized);
+    return liveFeed.length > 0 ? liveFeed : getDemoStayFeed();
+  }, [safePGs]);
 
   return (
-    <div className="bg-[#F9FAFB]">
+    <div className="min-h-screen bg-[#F3F7F4]">
       <Navbar />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden" data-testid="home-hero">
-        <div className="absolute inset-0">
-          <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-900/85 via-emerald-800/70 to-emerald-900/40" />
-        </div>
-        <div className="relative mx-auto max-w-7xl px-5 pb-28 pt-20 lg:px-8 lg:pb-36 lg:pt-28">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-emerald-100 backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" /> 12,400+ verified stays across India
-          </div>
-          <h1 className="mt-5 max-w-4xl font-heading text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl" data-testid="home-hero-title">
-            Find a PG that actually feels like <span className="text-orange-300">home.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg text-emerald-50/90">
-            Hand-vetted PGs, hostels & mess services — transparent pricing, real resident reviews, and home-cooked meals included.
-          </p>
+      {/* Hero - Premium Cinematic Section */}
+      <section
+        className="relative h-[92vh] min-h-[700px] w-full overflow-x-hidden overflow-y-visible"
+        data-testid="home-hero"
+        style={{
+          backgroundImage: `url('${HERO_IMG}')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      >
+        {/* Content - Left Aligned */}
+        <div className="relative mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-6 sm:px-10 lg:px-8">
+          <div className="max-w-[620px] pt-8 lg:pt-10">
+            {/* Premium Glassmorphism Badge */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              className="mb-8 inline-flex items-center gap-2.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.04),0_8px_24px_rgba(1,18,21,0.34)] backdrop-blur-xl"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>12,400+ VERIFIED STAYS ACROSS INDIA</span>
+            </motion.div>
 
-          {/* OYO-style composed search bar */}
-          <div className="mt-10 max-w-5xl">
-            <SearchBar />
-          </div>
+            {/* Main Heading - Bold, Premium, Reference Style */}
+            <motion.h1
+              initial={{ opacity: 0, y: 32 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.1, ease: "easeOut" }}
+              className="mb-6 font-heading text-4xl font-black leading-[1.06] tracking-[-0.02em] text-white sm:text-5xl lg:text-[64px]"
+              data-testid="home-hero-title"
+            >
+              Find a PG that actually feels like{' '}
+              <span className="bg-gradient-to-r from-amber-200 via-orange-400 to-yellow-300 bg-clip-text text-transparent [text-shadow:0_0_18px_rgba(251,146,60,0.22)]">
+                home.
+              </span>
+            </motion.h1>
 
-          <div className="mt-8 flex flex-wrap gap-6 text-sm text-emerald-50/90">
-            <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-orange-300" /> Verified owners</div>
-            <div className="flex items-center gap-2"><Soup className="h-4 w-4 text-orange-300" /> Home-style meals</div>
-            <div className="flex items-center gap-2"><Users className="h-4 w-4 text-orange-300" /> 40k+ happy residents</div>
+            {/* Subheading - Elegant, Readable */}
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.75, delay: 0.2, ease: "easeOut" }}
+              className="mb-10 max-w-[560px] text-base font-medium leading-[1.7] sm:text-lg"
+              style={{
+                color: "rgba(255,255,255,0.92)",
+                textShadow: "0 2px 12px rgba(0,0,0,0.35)",
+              }}
+            >
+              Hand-vetted PGs, hostels & mess services — transparent pricing, real resident reviews, and home-cooked meals.
+            </motion.p>
+
+            {/* Search Bar - Glassmorphic Premium Design */}
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.85, delay: 0.3, ease: "easeOut" }}
+              className="max-w-[940px]"
+            >
+              <SearchBar />
+            </motion.div>
           </div>
         </div>
+
       </section>
 
+      <motion.section
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative mx-auto max-w-7xl w-full px-3 sm:px-4 lg:px-6 pt-4 mb-6"
+      >
+        <div className="w-full rounded-[20px] overflow-hidden shadow-[0_20px_50px_rgba(2,6,23,0.12)] bg-[#F3F7F4]">
+          <div className="relative w-full aspect-[16/6] overflow-hidden sm:aspect-[16/5] lg:aspect-[16/4.4]">
+            <img
+              src={promoBanner}
+              alt="MessDekho promotional banner"
+              className="h-full w-full object-contain object-center"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/6 via-transparent to-transparent" />
+          </div>
+        </div>
+      </motion.section>
+
       {/* Featured */}
-      <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-        <div className="flex items-end justify-between">
+      <section className="relative mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-20 border-t border-emerald-100/50">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.5 }}
+          className="flex items-end justify-between"
+        >
           <div>
-            <div className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Handpicked</div>
-            <h2 className="mt-2 font-heading text-3xl font-bold text-gray-900 lg:text-4xl" data-testid="featured-title">
-              Featured stays this week
+            <div className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Featured this week</div>
+            <h2 className="mt-3 font-heading text-3xl font-bold text-gray-900 lg:text-4xl" data-testid="featured-title">
+              Popular stays right now
             </h2>
+            <p className="mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
+              Handpicked verified stays across India&apos;s top cities
+            </p>
           </div>
           <button
-            onClick={() => nav("/listings")}
-            className="hidden items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-800 transition hover:border-emerald-300 hover:text-emerald-700 md:flex"
+            onClick={() => nav("/stays")}
+            className="hidden items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:text-emerald-900 md:flex"
             data-testid="view-all-btn"
           >
             View all <ArrowRight className="h-4 w-4" />
           </button>
-        </div>
+        </motion.div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8">
           {loading ? (
-            <div>Loading PGs...</div>
-          ) : Array.isArray(pgs) && pgs.length === 0 ? (
-            <div>No PGs available</div>
+            <div className="grid gap-5 overflow-x-auto pb-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="min-w-[82vw] animate-pulse overflow-hidden rounded-[28px] border border-slate-200/80 bg-white sm:min-w-0"
+                >
+                  <div className="aspect-[4/3] bg-slate-200" />
+                  <div className="space-y-3 p-5">
+                    <div className="h-5 w-2/3 rounded bg-slate-200" />
+                    <div className="h-4 w-1/2 rounded bg-slate-200" />
+                    <div className="h-9 w-full rounded-full bg-slate-200" />
+                    <div className="h-10 w-full rounded-2xl bg-slate-200" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
-            safePGs.map((pg) => (
-              <div key={pg._id} style={{ border: "1px solid #ccc", padding: "16px", borderRadius: "8px" }}>
-                <h1>{pg.title}</h1>
-                <p>{pg.location}</p>
-                <p>₹{pg.price}/month</p>
-              </div>
-            ))
+            <div className="flex gap-5 overflow-x-auto pb-3 snap-x snap-mandatory sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:overflow-visible">
+              {featuredPGs.map((pg, index) => (
+                <FeaturedStayCard key={pg._id} pg={pg} index={index} />
+              ))}
+            </div>
           )}
         </div>
       </section>
 
-      {/* Why Mess Dekho - Features Showcase */}
-      <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <div className="text-center">
-          <h2 className="font-heading text-3xl font-bold text-gray-900 lg:text-4xl">
+
+      <section className="relative mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-10 border-t border-emerald-100/50">
+        <CityExploreCarousel />
+      </section>
+
+      <section className="relative mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-20 border-t border-emerald-100/50">
+        <ConnectingCities />
+      </section>
+
+      {/* Why Mess Dekho - Compact Features */}
+      <section className="relative mx-auto max-w-7xl px-5 py-10 lg:px-8 lg:py-14">
+        <div className="absolute -left-20 -top-6 h-48 w-48 rounded-full bg-emerald-100/30 blur-3xl pointer-events-none" />
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.6 }}
+          className="text-center"
+        >
+          <h2 className="font-heading text-4xl font-extrabold text-slate-900">
             Why Choose <span className="text-emerald-700">Mess Dekho</span>?
           </h2>
-          <p className="mt-2 text-base text-gray-600">
-            We're committed to delivering exceptional quality and service
+          <p className="mt-3 mx-auto max-w-2xl text-sm text-slate-500">
+            We are committed to delivering exceptional quality and service to every student.
           </p>
-        </div>
+          <div className="mt-4 mx-auto h-1 w-12 rounded-full bg-emerald-500" />
+        </motion.div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          {/* Feature 1: Verified Owners */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-6 transition hover:border-emerald-200 hover:bg-emerald-50/40 hover:shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 transition group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white">
-              <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-3 font-heading text-base font-semibold text-gray-900">Verified Owners</h3>
-            <p className="mt-1.5 text-xs text-gray-600">
-              Every owner is KYC-verified; we run background checks on premises safety.
-            </p>
-          </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f, idx) => {
+            const Icon = f.icon;
+            const accentMap = {
+              emerald: 'bg-emerald-50 text-emerald-600',
+              orange: 'bg-orange-50 text-orange-600',
+              blue: 'bg-blue-50 text-blue-600',
+              pink: 'bg-pink-50 text-pink-600',
+              purple: 'bg-violet-50 text-violet-600',
+              yellow: 'bg-amber-50 text-amber-600',
+            };
+            const accent = accentMap[f.accent] || 'bg-slate-50 text-slate-700';
 
-          {/* Feature 2: Mess Certified */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-4 transition hover:border-orange-200 hover:bg-orange-50/40 hover:shadow-lg">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 text-orange-700 transition group-hover:scale-110 group-hover:bg-orange-600 group-hover:text-white">
-              <Soup className="h-4 w-4" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-2 font-heading text-sm font-semibold text-gray-900">Mess Certified</h3>
-            <p className="mt-1 text-[11px] text-gray-600">
-              Weekly audits
-            </p>
-          </div>
+            return (
+              <motion.div
+                key={f.title}
+                initial={{ opacity: 0, y: 8 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                whileHover={{ y: -4 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.28 }}
+                className="flex items-center justify-between gap-3 rounded-lg bg-white border border-slate-100/60 shadow-sm px-4 py-2 transition-transform duration-200"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`flex-none h-10 w-10 rounded-md ${accent} flex items-center justify-center shadow-sm`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 truncate">{f.title}</div>
+                    <div
+                      className="text-[13px] text-slate-500 leading-5"
+                      style={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {f.desc}
+                    </div>
+                  </div>
+                </div>
 
-          {/* Feature 3: Real Reviews */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-6 transition hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-700 transition group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white">
-              <Star className="h-5 w-5" fill="currentColor" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-3 font-heading text-base font-semibold text-gray-900">Real Reviews</h3>
-            <p className="mt-1.5 text-xs text-gray-600">
-              Only residents who've stayed 30+ days can leave reviews.
-            </p>
-          </div>
-
-          {/* Feature 4: Fair Pricing */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-6 transition hover:border-pink-200 hover:bg-pink-50/40 hover:shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-pink-100 text-pink-700 transition group-hover:scale-110 group-hover:bg-pink-600 group-hover:text-white">
-              <IndianRupee className="h-5 w-5" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-3 font-heading text-base font-semibold text-gray-900">Fair Pricing</h3>
-            <p className="mt-1.5 text-xs text-gray-600">
-              No hidden fees. No brokerage. Lock rent for up to 12 months.
-            </p>
-          </div>
-
-          {/* Feature 5: 24/7 Support */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-6 transition hover:border-purple-200 hover:bg-purple-50/40 hover:shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-purple-100 text-purple-700 transition group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white">
-              <Clock className="h-5 w-5" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-3 font-heading text-base font-semibold text-gray-900">24/7 Support</h3>
-            <p className="mt-1.5 text-xs text-gray-600">
-              Round-the-clock customer support for all your queries and concerns.
-            </p>
-          </div>
-
-          {/* Feature 6: Community */}
-          <div className="group flex flex-col rounded-2xl border border-gray-100 bg-white p-6 transition hover:border-amber-200 hover:bg-amber-50/40 hover:shadow-lg">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700 transition group-hover:scale-110 group-hover:bg-amber-600 group-hover:text-white">
-              <Users2 className="h-5 w-5" strokeWidth={1.5} />
-            </div>
-            <h3 className="mt-3 font-heading text-base font-semibold text-gray-900">Community</h3>
-            <p className="mt-1.5 text-xs text-gray-600">
-              40k+ happy residents and growing community of hostel dwellers.
-            </p>
-          </div>
+                <button aria-hidden className="flex-none ml-2 rounded-full p-1 text-slate-400 hover:text-emerald-600">
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </motion.div>
+            );
+          })}
         </div>
       </section>
-
-      {/* Popular Cities - Modern Carousel */}
-      <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
-        <div className="mb-10">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Trending</div>
-          <h2 className="mt-2 font-heading text-3xl font-bold text-gray-900 lg:text-4xl">Popular cities</h2>
-          <p className="mt-2 text-sm text-gray-600">Find trusted PGs and mess services across India</p>
-        </div>
-
-        <CityCarousel cities={CITIES} nav={nav} safePGs={safePGs} />
-      </section>
-
-      <ConnectingCities />
 
       <Footer />
       <ExpertHelpWidget />

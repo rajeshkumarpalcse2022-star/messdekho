@@ -18,29 +18,45 @@ const protect = async (req, res, next) => {
 
     // Make sure token exists
     if (!token) {
+      console.log('❌ [PROTECT] No token found in Authorization header');
       return next(new AppError('Not authorized to access this route', 401));
     }
+
+    console.log('🔓 [PROTECT] Token found, verifying...');
 
     try {
       // Verify token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      console.log('🔓 [PROTECT] Token decoded:', decoded);
 
       // Get user from token
       const user = await User.findById(decoded.id);
+      console.log('🔓 [PROTECT] User fetched:', {
+        id: user?._id,
+        name: user?.name,
+        email: user?.email,
+        role: user?.role,
+        isActive: user?.isActive
+      });
+
       if (!user) {
+        console.log('❌ [PROTECT] User not found in database');
         return next(new AppError('User no longer exists', 404));
       }
 
       // Check if user is active
       if (!user.isActive) {
+        console.log('❌ [PROTECT] User account is deactivated');
         return next(new AppError('Your account has been deactivated', 403));
       }
 
       // Attach user to request object
       req.user = user;
+      console.log('✅ [PROTECT] User authenticated and attached to req.user');
       next();
 
     } catch (error) {
+      console.log('❌ [PROTECT] Token verification failed:', error.message);
       if (error.name === 'TokenExpiredError') {
         return next(new AppError('Token has expired', 401));
       }
@@ -48,6 +64,7 @@ const protect = async (req, res, next) => {
     }
 
   } catch (error) {
+    console.log('❌ [PROTECT] Unexpected error:', error);
     next(error);
   }
 };

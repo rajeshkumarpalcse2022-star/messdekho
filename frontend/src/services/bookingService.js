@@ -40,6 +40,16 @@ export const bookingService = {
   // Confirm booking (Owner)
   async confirmBooking(id) {
     return api.put(`/bookings/${id}/confirm`);
+  },
+
+  // Approve booking (Owner)
+  async approveBooking(id) {
+    return api.put(`/bookings/${id}/approve`);
+  },
+
+  // Reject booking (Owner)
+  async rejectBooking(id, reason = '') {
+    return api.put(`/bookings/${id}/reject`, { reason });
   }
 };
 

@@ -25,6 +25,7 @@ export const LocationInput = ({ value, onChange, onFocusSection }) => {
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const wrapRef = useRef(null);
+  const textGlow = { textShadow: "0 1px 3px rgba(0,0,0,0.45)" };
 
   // close suggestions on outside click
   useEffect(() => {
@@ -34,8 +35,8 @@ export const LocationInput = ({ value, onChange, onFocusSection }) => {
   }, []);
 
   const matches =
-    value.trim().length > 0
-      ? [...CITIES, ...POPULAR_AREAS].filter((x) => x.toLowerCase().includes(value.toLowerCase())).slice(0, 6)
+    ((value || "").trim().length > 0)
+      ? [...CITIES, ...POPULAR_AREAS].filter((x) => x.toLowerCase().includes((value || "").toLowerCase())).slice(0, 6)
       : POPULAR_AREAS.slice(0, 6);
 
   const nearMe = () => {
@@ -59,26 +60,28 @@ export const LocationInput = ({ value, onChange, onFocusSection }) => {
   };
 
   return (
-    <div ref={wrapRef} className="relative flex-1" onFocus={onFocusSection}>
-      <div className="flex items-center gap-2 px-4 py-3">
-        <MapPin className="h-4 w-4 text-emerald-700" />
+    <div ref={wrapRef} className="relative min-w-0 flex-[1.8_1_0%]" onFocus={onFocusSection}>
+      <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-[rgba(0,0,0,0.12)] px-4 py-2.5">
+        <MapPin className="h-4 w-4 flex-shrink-0 text-white/96" />
         <input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setSuggestOpen(true)}
           placeholder="Search by city, PG, or area"
-          className="w-full bg-transparent text-sm font-medium text-gray-900 placeholder:text-gray-400 outline-none"
+          className="w-full min-w-0 flex-1 bg-transparent pr-2 text-sm font-semibold text-[rgba(255,255,255,0.96)] placeholder:font-medium placeholder:text-white/100 outline-none"
+          style={{ ...textGlow, opacity: 1 }}
           data-testid="sb-location-input"
         />
         <button
           type="button"
           onClick={nearMe}
           disabled={locating}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+          className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-2.5 py-1.5 text-[11px] font-semibold text-white/95 transition hover:border-white/45 hover:bg-white/20 disabled:opacity-60 backdrop-blur"
+          style={textGlow}
           data-testid="sb-near-me"
         >
-          {locating ? <Loader2 className="h-3 w-3 animate-spin" /> : <LocateFixed className="h-3 w-3" />}
+          {locating ? <Loader2 className="h-3 w-3 animate-spin text-white" /> : <LocateFixed className="h-3 w-3 text-white/95" />}
           Near me
         </button>
       </div>

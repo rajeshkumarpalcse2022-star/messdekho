@@ -15,6 +15,7 @@ const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
 export const GuestSelector = ({ rooms, guests, onChange, onFocusSection }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
+  const textGlow = { textShadow: "0 1px 3px rgba(0,0,0,0.45)" };
 
   // Internal per-room guests breakdown (array of integers)
   const [roomGuests, setRoomGuests] = useState(() => {
@@ -55,26 +56,30 @@ export const GuestSelector = ({ rooms, guests, onChange, onFocusSection }) => {
   const label = `${rooms} ${rooms === 1 ? "Room" : "Rooms"}, ${guests} ${guests === 1 ? "Guest" : "Guests"}`;
 
   return (
-    <div className="relative" ref={wrapRef}>
+    <div className="relative z-[70]" ref={wrapRef}>
       <button
         type="button"
         onClick={() => {
           setOpen((v) => !v);
           onFocusSection?.();
         }}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
         data-testid="sb-guests-trigger"
       >
-        <UserRound className="h-4 w-4 text-emerald-700" />
+        <UserRound className="h-4 w-4 flex-shrink-0 text-white/90" />
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400">Rooms & guests</div>
-          <div className="truncate text-sm font-medium text-gray-900">{label}</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/80" style={textGlow}>
+            Rooms & guests
+          </div>
+          <div className="truncate text-sm font-semibold text-white" style={textGlow}>
+            {label}
+          </div>
         </div>
       </button>
 
       {open && (
         <div
-          className="absolute right-0 top-full z-40 mt-2 w-[320px] overflow-hidden rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_25px_60px_rgba(4,120,87,0.18)] animate-fade-up"
+          className="absolute right-0 top-full z-[90] mt-2 w-[320px] overflow-visible rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_25px_60px_rgba(4,120,87,0.18)] animate-fade-up"
           data-testid="sb-guests-popover"
         >
           <div className="space-y-4">

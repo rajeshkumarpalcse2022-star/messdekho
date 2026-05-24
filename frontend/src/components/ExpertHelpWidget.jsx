@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { MessageCircle, Phone } from "lucide-react";
 
 /**
@@ -9,7 +10,7 @@ import { MessageCircle, Phone } from "lucide-react";
  * - Desktop: opens dropdown on hover (pointer enter/leave) + click.
  * - Mobile : opens on tap, closes on outside tap.
  * - Blinking green online indicator (CSS keyframe animate-pulse).
- * - Dropdown options: Chat → /chat, Call → /call.
+ * - Dropdown options: Chat → /support, Call → /call.
  * - Accessible (aria-expanded, aria-haspopup, keyboard Esc to close).
  */
 const AGENT_AVATAR =
@@ -18,7 +19,28 @@ const AGENT_AVATAR =
 export const ExpertHelpWidget = () => {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const nav = useNavigate();
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openPopup = () => {
+    clearCloseTimer();
+    setOpen(true);
+  };
+
+  const scheduleClosePopup = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+      closeTimerRef.current = null;
+    }, 120);
+  };
 
   // Close on outside click / tap (mobile + desktop)
   useEffect(() => {
@@ -36,6 +58,10 @@ export const ExpertHelpWidget = () => {
     };
   }, [open]);
 
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
   // Close on Escape
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && setOpen(false);
@@ -43,31 +69,40 @@ export const ExpertHelpWidget = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Navigate and close dropdown
-  const go = (to) => {
+  // Handle chat or call action
+  const handleChatClick = () => {
     setOpen(false);
-    nav(to);
+    nav("/support");
+  };
+
+  const handleCallClick = () => {
+    setOpen(false);
+    nav("/call");
   };
 
   return (
     <div
       ref={wrapperRef}
       className="fixed bottom-20 right-5 z-[60] sm:bottom-24 sm:right-6"
-      // Desktop: hover opens; Mobile ignores these (no hover events).
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
       data-testid="expert-help-widget"
+      onMouseEnter={openPopup}
+      onMouseLeave={scheduleClosePopup}
     >
       {/* Dropdown (appears above the button) */}
-      <div
-        className={`mb-3 w-56 origin-bottom-right overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-[0_20px_60px_rgba(4,120,87,0.18)] transition-all duration-200 ease-out ${
+      <motion.div
+        className={`mb-3 w-56 origin-bottom-right overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-[0_20px_60px_rgba(4,120,87,0.18)] ${
           open
-            ? "pointer-events-auto translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-2 opacity-0"
+            ? "pointer-events-auto"
+            : "pointer-events-none"
         }`}
         role="menu"
         aria-hidden={!open}
         data-testid="expert-help-dropdown"
+        initial={{ opacity: 0, scale: 0.95, y: 8 }}
+        animate={open ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.95, y: 8 }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        onMouseEnter={openPopup}
+        onMouseLeave={scheduleClosePopup}
       >
         <div className="flex items-center gap-3 border-b border-gray-100 bg-emerald-50/60 px-4 py-3">
           <div className="relative">
@@ -82,13 +117,13 @@ export const ExpertHelpWidget = () => {
             </span>
           </div>
           <div>
-            <div className="text-sm font-semibold text-gray-900">Priya · Support</div>
+            <div className="text-sm font-semibold text-gray-900">AI · Support</div>
             <div className="text-[11px] font-medium text-emerald-700">Online · replies in ~30s</div>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => go("/chat")}
+          onClick={handleChatClick}
           role="menuitem"
           className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-gray-800 transition hover:bg-emerald-50 hover:text-emerald-800"
           data-testid="expert-help-chat"
@@ -100,7 +135,7 @@ export const ExpertHelpWidget = () => {
         </button>
         <button
           type="button"
-          onClick={() => go("/call")}
+          onClick={handleCallClick}
           role="menuitem"
           className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-3 text-left text-sm font-medium text-gray-800 transition hover:bg-orange-50 hover:text-orange-800"
           data-testid="expert-help-call"
@@ -110,12 +145,14 @@ export const ExpertHelpWidget = () => {
           </span>
           Book a call
         </button>
-      </div>
+      </motion.div>
 
       {/* Trigger button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onMouseEnter={openPopup}
+        onMouseLeave={scheduleClosePopup}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Get expert help"

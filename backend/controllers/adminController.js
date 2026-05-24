@@ -11,55 +11,39 @@ const { AppError } = require('../middleware/errorHandler');
 
 exports.getAllPGs = async (req, res, next) => {
   try {
-    const { status = 'all', city, page = 1, limit = 10 } = req.query;
+    const { city } = req.query;
 
     // Check admin authorization
     if (req.user.role !== 'admin') {
       return next(new AppError('Only admins can access this route', 403));
     }
 
-    // Build filter
-    const filter = {};
+    const pendingPGs = await PG.find({
+      $or: [
+        { status: 'pending' },
+        {
+          status: { $exists: false },
+          isApproved: false
+        }
+      ]
+    })
+      .populate('owner', 'name email')
+      .sort({ createdAt: -1 });
 
-    if (status === 'approved') {
-      filter.isApproved = true;
-    } else if (status === 'unapproved') {
-      filter.isApproved = false;
-    }
+    console.log('PENDING PG COUNT:', pendingPGs.length);
+    console.log('PENDING PGS:', pendingPGs);
+
+    let filteredPendingPGs = pendingPGs;
 
     if (city) {
-      filter.city = { $regex: city, $options: 'i' };
+      filteredPendingPGs = pendingPGs.filter((pg) =>
+        (pg.city || '').toLowerCase().includes(String(city).toLowerCase())
+      );
     }
 
-    console.log('Admin PG query filter:', filter);
-
-    // Pagination
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-    const total = await PG.countDocuments(filter);
-
-    // Get PGs
-    const pgs = await PG.find(filter)
-      .populate('owner', 'name email phone')
-      .populate('approvedBy', 'name email')
-      .sort('-createdAt')
-      .skip(skip)
-      .limit(parseInt(limit));
-
-    console.log('Admin PG query result count:', pgs.length);
-    console.log('Admin PG query result:', pgs);
-
     res.status(200).json({
-      status: 'success',
-      data: {
-        pgs,
-        pagination: {
-          total,
-          pages: Math.ceil(total / parseInt(limit)),
-          currentPage: parseInt(page),
-          unapproved: await PG.countDocuments({ isApproved: false }),
-          approved: await PG.countDocuments({ isApproved: true })
-        }
-      }
+      success: true,
+      pgs: filteredPendingPGs
     });
 
   } catch (error) {

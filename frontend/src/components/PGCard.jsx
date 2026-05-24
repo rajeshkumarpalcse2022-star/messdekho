@@ -1,64 +1,119 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Star } from "lucide-react";
+import { getPGImages } from "@/utils/pgImage";
+import "./PropertyCard.css";
 
 export const PGCard = ({ pg, index = 0 }) => {
+  const pgId = pg._id || pg.id;
+  const images = getPGImages(pg);
+  const [liked, setLiked] = useState(false);
+  const [currentImg, setCurrentImg] = useState(0);
+  const safeRating = Number(pg.rating || 0);
+  const freeCancellation = pg.freeCancellation !== false;
+
+  useEffect(() => {
+    if (currentImg >= images.length) {
+      setCurrentImg(0);
+    }
+  }, [currentImg, images.length]);
+
+  const prevImg = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCurrentImg((prev) => (prev - 1 + images.length) % images.length);
+  };
+
+  const nextImg = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCurrentImg((prev) => (prev + 1) % images.length);
+  };
+
+  const roomLabel = pg.occupancy || pg.sharing || "Double sharing";
+  const priceLabel = Number(pg.price || 0).toLocaleString("en-IN");
+
   return (
     <Link
-      to={`/pg/${pg.id}`}
-      className="group card-hover block overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-soft"
+      to={`/pg/${pgId}`}
+      className="group block cursor-pointer"
       style={{ animationDelay: `${index * 60}ms` }}
-      data-testid={`pg-card-${pg.id}`}
+      data-testid={`pg-card-${pgId}`}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
-        <img
-          src={pg.images?.[0]}
-          alt={pg.title}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
-        <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-gray-700 backdrop-blur">
-          {pg.type}
-        </div>
-        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white">
-          <Star className="h-3 w-3 fill-white" /> {pg.rating}
-        </div>
-      </div>
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-heading text-lg font-semibold text-gray-900 line-clamp-1">
-            {pg.title}
-          </h3>
-        </div>
-        <div className="mt-1.5 flex items-center gap-1 text-sm text-gray-500">
-          <MapPin className="h-3.5 w-3.5" />
-          <span className="line-clamp-1">{pg.location}</span>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {pg.facilities.slice(0, 3).map((f) => (
-            <span
-              key={f}
-              className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700"
-            >
-              {f}
-            </span>
-          ))}
-          {pg.facilities.length > 3 && (
-            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">
-              +{pg.facilities.length - 3}
-            </span>
+      <div className="property-card" data-testid={`property-card-${pgId}`}>
+        <div className="card-image-wrapper">
+          <img src={images[currentImg]} alt={pg.title} className="card-image" loading="lazy" />
+
+          <button
+            type="button"
+            className={`heart-btn ${liked ? "liked" : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setLiked((prev) => !prev);
+            }}
+            aria-label="Save to wishlist"
+          >
+            <svg viewBox="0 0 32 32" className="heart-icon" aria-hidden="true">
+              <path d="M16 28C16 28 3 20.5 3 11.5C3 7.358 6.358 4 10.5 4C12.951 4 15.122 5.195 16 7C16.878 5.195 19.049 4 21.5 4C25.642 4 29 7.358 29 11.5C29 20.5 16 28 16 28Z" />
+            </svg>
+          </button>
+
+          <div className="guest-favourite-pill">Guest favourite</div>
+
+          {images.length > 1 && (
+            <>
+              <button className="nav-btn nav-prev" onClick={prevImg} aria-label="Previous image" type="button">
+                <svg viewBox="0 0 32 32" width="12" height="12" aria-hidden="true">
+                  <path d="M20 28 8 16 20 4" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button className="nav-btn nav-next" onClick={nextImg} aria-label="Next image" type="button">
+                <svg viewBox="0 0 32 32" width="12" height="12" aria-hidden="true">
+                  <path d="M12 4 24 16 12 28" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </>
+          )}
+
+          {images.length > 1 && (
+            <div className="dot-row">
+              {images.map((_, i) => (
+                <span
+                  key={i}
+                  className={`dot ${i === currentImg ? "active" : ""}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCurrentImg(i);
+                  }}
+                />
+              ))}
+            </div>
           )}
         </div>
-        <div className="mt-4 flex items-end justify-between">
-          <div>
-            <div className="text-xs text-gray-400">Starts at</div>
-            <div className="font-heading text-xl font-bold text-gray-900">
-              ₹{pg.price.toLocaleString("en-IN")}
-              <span className="ml-1 text-xs font-medium text-gray-500">/mo</span>
-            </div>
+
+        <div className="card-info">
+          <div className="card-top-row">
+            <span className="card-location">{pg.title}</span>
+            <span className="card-rating">
+              <svg viewBox="0 0 32 32" width="12" height="12" className="star-icon" aria-hidden="true">
+                <path d="M16 2l3.09 9.26H29l-8.09 5.88 3.09 9.26L16 21.52l-7.99 4.88 3.09-9.26L3 11.26h9.91z" />
+              </svg>
+              {safeRating.toFixed(1)}
+            </span>
           </div>
-          <span className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition group-hover:bg-emerald-700 group-hover:text-white group-hover:border-emerald-700">
-            View details
-          </span>
+
+          <p className="card-title">{pg.location}</p>
+
+          <p className="card-meta">
+            {roomLabel} · {pg.type || "PG"}
+          </p>
+
+          <p className="card-price">
+            <span className="price-amount">₹{priceLabel}</span> <span className="price-nights">/ month</span>
+          </p>
+
+          {freeCancellation && <span className="free-cancel">Free cancellation</span>}
         </div>
       </div>
     </Link>

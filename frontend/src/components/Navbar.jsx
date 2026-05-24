@@ -18,7 +18,9 @@ export const Navbar = () => {
   const handleLogout = () => {
     logout();
     setOpen(false);
-    nav("/");
+    // DEBUG: suppress navigation on logout while debugging auth flow
+    // nav("/");
+    console.log("DEBUG: Navbar logout navigation suppressed");
   };
 
   return (
@@ -27,7 +29,7 @@ export const Navbar = () => {
       data-testid="app-navbar"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
-        <Link to="/" className="flex items-center gap-2" data-testid="nav-logo-link">
+        <Link to="/" className="flex cursor-pointer items-center gap-2" data-testid="nav-logo-link">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-soft">
             <Home className="h-5 w-5" />
           </div>

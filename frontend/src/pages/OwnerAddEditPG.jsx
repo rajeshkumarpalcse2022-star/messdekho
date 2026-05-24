@@ -73,18 +73,21 @@ export default function OwnerAddEditPG() {
   };
 
   const addImage = () => {
+    const defaultImgs = Array.isArray(DEFAULT_IMGS) ? DEFAULT_IMGS : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80'];
+    console.log('LENGTH DEBUG - defaultImgs:', defaultImgs?.length);
     if (!imgUrl.trim()) {
-      set("images", [...form.images, DEFAULT_IMGS[Math.floor(Math.random() * DEFAULT_IMGS.length)]]);
+      set("images", [...(Array.isArray(form.images) ? form.images : []), defaultImgs[Math.floor(Math.random() * defaultImgs.length)]]);
     } else {
-      set("images", [...form.images, imgUrl.trim()]);
+      set("images", [...(Array.isArray(form.images) ? form.images : []), imgUrl.trim()]);
       setImgUrl("");
     }
   };
-  const removeImage = (i) => set("images", form.images.filter((_, idx) => idx !== i));
+  const removeImage = (i) => set("images", (Array.isArray(form.images) ? form.images : []).filter((_, idx) => idx !== i));
 
   const save = (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.location.trim() || form.images.length === 0) {
+    if (!form.title.trim() || !form.location.trim() || (Array.isArray(form.images) ? form.images : []).length === 0) {
+      console.log('LENGTH DEBUG - form.images:', form.images?.length, 'type:', typeof form.images, 'isArray:', Array.isArray(form.images));
       toast.error("Title, location and at least one image are required.");
       return;
     }
@@ -92,7 +95,9 @@ export default function OwnerAddEditPG() {
     if (editing) {
       dataStore.updatePG(editing.id, form);
       toast.success("PG updated");
-      nav("/owner");
+      // DEBUG: navigation disabled to avoid redirect loop while debugging
+      // nav("/owner");
+      console.log("DEBUG: OwnerAddEditPG navigation suppressed to /owner");
       return;
     }
 
@@ -110,6 +115,8 @@ export default function OwnerAddEditPG() {
       images: form.images,
     };
 
+    console.log("IMAGE URL:", imgUrl);
+    console.log("PG PAYLOAD:", payload);
     console.log("Creating PG...");
     console.log("PG payload:", payload);
 
@@ -130,14 +137,16 @@ export default function OwnerAddEditPG() {
             isApproved: savedPg.isApproved,
             status: savedPg.isApproved ? "approved" : "pending",
             featured: false,
-            images: savedPg.images?.length ? savedPg.images : form.images,
+            images: (savedPg?.images && Array.isArray(savedPg.images) && savedPg.images.length > 0) ? savedPg.images : (Array.isArray(form.images) ? form.images : []),
             type: form.type,
             sharing: form.sharing,
           });
         }
 
         toast.success("PG submitted — pending admin approval");
-        nav("/owner");
+        // DEBUG: navigation suppressed while debugging
+        // nav("/owner");
+        console.log("DEBUG: OwnerAddEditPG create navigation suppressed to /owner");
       })
       .catch((error) => {
         console.error("PG API error:", error);
@@ -245,7 +254,7 @@ export default function OwnerAddEditPG() {
         </Section>
 
         <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-6">
-          <button type="button" onClick={() => nav("/owner")} className="rounded-full border border-gray-200 px-5 py-2 text-sm font-semibold text-gray-700">
+          <button type="button" onClick={() => { /* DEBUG: nav disabled */ console.log('DEBUG: OwnerAddEditPG back nav suppressed'); }} className="rounded-full border border-gray-200 px-5 py-2 text-sm font-semibold text-gray-700">
             Cancel
           </button>
           <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60" data-testid="pg-form-submit">

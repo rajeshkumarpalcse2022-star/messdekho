@@ -22,12 +22,15 @@ const { validate, createPGSchema, updatePGSchema } = require('../utils/validatio
 // Query: city, search, page, limit, sort
 router.get('/', optionalProtect, pgController.getAllPGs);
 
-// GET /api/pg/:id - Get single PG details
-router.get('/:id', pgController.getPG);
-
 // ============================================
 // PROTECTED ROUTES (Owner + Admin)
 // ============================================
+
+// GET /api/pg/owner/my - Get owner's PGs (MUST come before /:id wildcard)
+router.get('/owner/my', protect, authorize('owner'), pgController.getOwnerPGs);
+
+// GET /api/pg/:id - Get single PG details (MUST come after /owner/my)
+router.get('/:id', pgController.getPG);
 
 // POST /api/pg - Create new PG (Owner only)
 // Body: title, description, price, location, city, address, roomsAvailable, type, occupancy, facilities
@@ -62,8 +65,5 @@ router.delete(
   authorize('owner', 'admin'),
   pgController.deletePG
 );
-
-// GET /api/pg/owner/my-pgs - Get owner's PGs
-router.get('/owner/my', protect, authorize('owner'), pgController.getOwnerPGs);
 
 module.exports = router;

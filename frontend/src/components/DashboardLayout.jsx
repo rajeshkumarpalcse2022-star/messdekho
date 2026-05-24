@@ -52,7 +52,9 @@ export const DashboardLayout = ({ title, subtitle, menu, children, testId }) => 
               <button
                 onClick={() => {
                   logout();
-                  nav("/");
+                  // DEBUG: navigation disabled to prevent redirect loop
+                  // nav("/");
+                  console.log("DEBUG: logout navigation suppressed");
                 }}
                 className="text-gray-400 hover:text-gray-800"
                 title="Logout"

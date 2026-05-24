@@ -12,7 +12,7 @@ const SESSION_KEY = "md_session";
 export default function Auth() {
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const { user } = useAuth();
+  const { user, setSessionUser } = useAuth();
   const [mode, setMode] = useState(params.get("mode") === "signup" ? "signup" : "login");
   const [role, setRole] = useState(params.get("role") || "user");
   const [form, setForm] = useState({ name: "", email: "", password: "", phone: "" });
@@ -25,6 +25,7 @@ export default function Auth() {
   useEffect(() => {
     if (user) {
       const target = redirect || (user.role === "admin" ? "/admin" : user.role === "owner" ? "/owner" : "/");
+      // Navigate to the appropriate page after login (replace history)
       nav(target, { replace: true });
     }
   }, [user, redirect, nav]);
@@ -33,7 +34,7 @@ export default function Auth() {
     const e = {};
     if (mode === "signup" && !form.name.trim()) e.name = "Name is required";
     if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Valid email required";
-    if (form.password.length < 6) e.password = "Min 6 characters";
+    if ((form.password || "").length < 6) e.password = "Min 6 characters";
     if (mode === "signup" && !form.phone.trim()) e.phone = "Phone is required";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -50,16 +51,42 @@ export default function Auth() {
         .then((response) => {
           const { user: loggedInUser, token } = response.data?.data || {};
 
+          console.log('🔐 [AUTH] Login response received:', {
+            responseData: response.data?.data,
+            user: loggedInUser,
+            token: token ? token.substring(0, 20) + '...' : null
+          });
+
           if (!token || !loggedInUser) {
             throw new Error("Unexpected login response");
           }
 
+          console.log('💾 [AUTH] Saving token and session...', {
+            role: loggedInUser.role,
+            name: loggedInUser.name,
+            email: loggedInUser.email
+          });
+
+          // Clear any legacy/stale auth keys first to avoid role/token mixups
+          ['token', 'user', 'role', 'md_session'].forEach((k) => localStorage.removeItem(k));
+
           setToken(token);
-          localStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
+          // Update auth context and persist session
+          setSessionUser(loggedInUser);
+          
           toast.success(`Welcome back, ${loggedInUser.name}!`);
 
-          const target = redirect || (loggedInUser.role === "admin" ? "/admin" : loggedInUser.role === "owner" ? "/owner" : "/");
-          window.location.replace(target);
+          // Prefer role-based redirect when no explicit redirect provided or redirect is root
+          const roleTarget = loggedInUser.role === "admin" ? "/admin" : loggedInUser.role === "owner" ? "/owner" : "/";
+          const finalTarget = redirect && redirect !== "/" ? redirect : roleTarget;
+          
+          console.log('→ [AUTH] Redirecting to:', {
+            finalTarget,
+            reason: redirect && redirect !== "/" ? 'explicit redirect' : 'role-based'
+          });
+          
+          // Use react-router navigation instead of full page reload
+          nav(finalTarget, { replace: true });
         })
         .catch((error) => {
           const message =
@@ -133,7 +160,7 @@ export default function Auth() {
         {/* Right - form */}
         <div className="flex items-center justify-center p-6 lg:p-12">
           <div className="w-full max-w-md">
-            <button onClick={() => nav("/")} className="mb-6 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800" data-testid="auth-back-btn">
+            <button onClick={() => { /* DEBUG: nav disabled */ console.log('DEBUG: auth back nav suppressed'); }} className="mb-6 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800" data-testid="auth-back-btn">
               <ArrowLeft className="h-4 w-4" /> Back to home
             </button>
             <h1 className="font-heading text-3xl font-bold text-gray-900" data-testid="auth-title">

@@ -84,4 +84,21 @@ router.put(
   bookingController.confirmBooking
 );
 
+// PUT /api/bookings/:id/approve - Approve booking (Owner)
+router.put(
+  '/:id/approve',
+  protect,
+  authorize('owner', 'admin'),
+  bookingController.approveBooking
+);
+
+// PUT /api/bookings/:id/reject - Reject booking (Owner)
+// Body: reason (optional)
+router.put(
+  '/:id/reject',
+  protect,
+  authorize('owner', 'admin'),
+  bookingController.rejectBooking
+);
+
 module.exports = router;

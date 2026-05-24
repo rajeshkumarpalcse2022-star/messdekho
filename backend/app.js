@@ -16,6 +16,7 @@ const authRoutes = require('./routes/auth');
 const pgRoutes = require('./routes/pg');
 const bookingRoutes = require('./routes/booking');
 const adminRoutes = require('./routes/admin');
+const homepageCityRoutes = require('./routes/homepageCityRoutes');
 const testRoutes = require('./routes/testRoutes');
 
 // Create Express app
@@ -85,6 +86,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/pg', pgRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/homepage-cities', homepageCityRoutes);
 app.use('/api/admin', adminRoutes);
 
 // ============================================

@@ -35,7 +35,7 @@
     }
     html,
     body {
-        @apply bg-[#F9FAFB] text-gray-800;
+        @apply bg-gradient-to-b from-blue-50/30 via-blue-50/10 to-emerald-50/20 text-gray-800;
         font-family: "Manrope", sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -52,6 +52,24 @@
     ::selection {
         background: #047857;
         color: #ffffff;
+    }
+
+    a,
+    button,
+    [role='button'],
+    summary,
+    a *,
+    button *,
+    [role='button'] * {
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    button:disabled,
+    button:disabled *,
+    [aria-disabled='true'],
+    [aria-disabled='true'] * {
+        cursor: not-allowed;
     }
 }
 

@@ -60,8 +60,13 @@ export default function PGListing() {
     if (maxPrice && maxPrice < 20000) q.set("maxPrice", String(maxPrice));
     if (type) q.set("type", type);
     if (qParam && !city) q.set("q", qParam);
-    setParams(q, { replace: true });
-  }, [city, maxPrice, type, qParam, setParams]);
+
+    const nextQuery = q.toString();
+    const currentQuery = params.toString();
+    if (nextQuery !== currentQuery) {
+      setParams(q, { replace: true });
+    }
+  }, [city, maxPrice, type, qParam, params, setParams]);
 
   const textMatch = (p) => {
     if (!qParam || city) return true;
@@ -75,7 +80,7 @@ export default function PGListing() {
     if (type && p.type !== type) return false;
     if (sharing && p.sharing !== sharing) return false;
     if (p.price > maxPrice) return false;
-    if (facilities.length && !facilities.every((f) => p.facilities.includes(f))) return false;
+    if ((Array.isArray(facilities) ? facilities : []).length && !facilities.every((f) => (Array.isArray(p?.facilities) ? p.facilities : []).includes(f))) return false;
     return true;
   });
 
@@ -208,7 +213,7 @@ export default function PGListing() {
               {city ? `PGs in ${city}` : "All PGs & Mess"}
             </h1>
             <p className="mt-1 text-sm text-gray-500" data-testid="listing-count">
-              {filtered.length} result{filtered.length === 1 ? "" : "s"} found
+              {(Array.isArray(filtered) ? filtered : []).length} result{(Array.isArray(filtered) ? filtered : []).length === 1 ? "" : "s"} found
             </p>
           </div>
 
@@ -252,7 +257,7 @@ export default function PGListing() {
                   </div>
                 ))}
               </div>
-            ) : filtered.length === 0 ? (
+            ) : (Array.isArray(filtered) ? filtered : []).length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-16 text-center" data-testid="listings-empty">
                 <Filter className="h-10 w-10 text-emerald-700" />
                 <div className="mt-4 font-heading text-xl font-semibold text-gray-900">No stays match your filters</div>
@@ -284,7 +289,7 @@ export default function PGListing() {
               onClick={() => setShowMobileFilters(false)}
               className="mt-6 w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white"
             >
-              Show {filtered.length} results
+              Show {(Array.isArray(filtered) ? filtered : []).length} results
             </button>
           </div>
         </div>

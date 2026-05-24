@@ -169,10 +169,10 @@ export const ConnectingCities = () => {
     {
       name: 'Bangalore',
       left: '150px',
-      top: '380px',
-      photoCenter: { x: 150, y: 418 },
+      top: '360px', /* moved slightly up to avoid clipping */
+      photoCenter: { x: 150, y: 398 },
       lineX2: 150,
-      lineY2: 418,
+      lineY2: 398,
       imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vidhana_Soudha_-_June_2019_(4).jpg',
       dotDelay: '1.35s',
       lineDelay: '1.40s',
@@ -180,10 +180,10 @@ export const ConnectingCities = () => {
     {
       name: 'Chennai',
       left: '560px',
-      top: '410px',
-      photoCenter: { x: 560, y: 448 },
+      top: '392px', /* moved up slightly */
+      photoCenter: { x: 560, y: 430 },
       lineX2: 560,
-      lineY2: 448,
+      lineY2: 430,
       imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Chennai_Marina_beach_panorama1.jpg',
       dotDelay: '1.62s',
       lineDelay: '1.68s',
@@ -191,10 +191,10 @@ export const ConnectingCities = () => {
     {
       name: 'Hyderabad',
       left: '240px',
-      top: '425px',
-      photoCenter: { x: 240, y: 463 },
+      top: '408px', /* moved up to prevent label clipping */
+      photoCenter: { x: 240, y: 446 },
       lineX2: 240,
-      lineY2: 463,
+      lineY2: 446,
       imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Charminar_in_Night.jpg',
       dotDelay: '1.89s',
       lineDelay: '1.96s',
@@ -202,42 +202,26 @@ export const ConnectingCities = () => {
     {
       name: 'Ahmedabad',
       left: '470px',
-      top: '420px',
-      photoCenter: { x: 470, y: 458 },
+      top: '402px', /* nudged up */
+      photoCenter: { x: 470, y: 440 },
       lineX2: 470,
-      lineY2: 458,
+      lineY2: 440,
       imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Adalaj_stepwell01.JPG',
       dotDelay: '2.16s',
       lineDelay: '2.24s',
     },
   ];
 
-  // generate a smooth quadratic bezier path from center to city photo center
+  // generate a straight path from center to city photo center
   const generatePath = (x2, y2) => {
     const startX = 340;
     const startY = 285;
-    const dx = x2 - startX;
-    const dy = y2 - startY;
-    const dist = Math.hypot(dx, dy) || 1;
-    // perpendicular vector for control point to create smooth outward curve
-    const px = -dy / dist;
-    const py = dx / dist;
-    // offset based on distance to keep curve balanced
-    const offset = Math.min(120, dist * 0.45) + 20;
-    // bias direction so curves generally arc outward from the map center
-    const dir = dx >= 0 ? 1 : -1;
-    const cx = startX + dx * 0.5 + px * offset * dir;
-    const cy = startY + dy * 0.5 + py * offset * dir * 0.6;
-
-    return `M ${startX} ${startY} Q ${cx} ${cy} ${x2} ${y2}`;
+    return `M ${startX} ${startY} L ${x2} ${y2}`;
   };
 
-  // refined generatePath to slightly separate control points near center
+  // refined generatePath kept for compatibility, now returns a straight line
   const generatePathRefined = (x2, y2, index) => {
-    // small angular bias based on index to avoid overlapping near center
-    const base = generatePath(x2, y2);
-    // return base for now; math already balances curves
-    return base;
+    return generatePath(x2, y2);
   };
 
   // compute city image centers relative to SVG viewBox and store in state
@@ -413,11 +397,18 @@ export const ConnectingCities = () => {
               className="city-photo"
               src={city.imageUrl}
               alt={city.name}
-              loading="eager"
+              width={76}
+              height={76}
+              loading="lazy"
+              decoding="async"
+              style={{ opacity: 0, transition: 'opacity 320ms ease' }}
+              onLoad={(e) => {
+                e.currentTarget.style.opacity = '1';
+              }}
               onError={(e) => {
-                // fallback to a small inline SVG with city name so circle never appears empty
                 const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='100%' height='100%' fill='%23e5e7eb'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23111' font-size='24'>${city.name}</text></svg>`;
-                e.target.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+                e.currentTarget.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+                e.currentTarget.style.opacity = '1';
               }}
             />
             <div
@@ -431,21 +422,21 @@ export const ConnectingCities = () => {
 
       {/* RIGHT SIDE: Premium Content Section */}
       <div className="content-section">
-        <div className="content-inner">
-          {/* Badge */}
-          <div className="badge">
-            <svg className="badge-icon" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1z" />
-            </svg>
-            Connecting Cities Nationwide
-          </div>
+        <div className="content-glow content-glow-a" aria-hidden="true" />
+        <div className="content-glow content-glow-b" aria-hidden="true" />
+        <div className="content-particles" aria-hidden="true">
+          <span className="content-particle particle-a" />
+          <span className="content-particle particle-b" />
+          <span className="content-particle particle-c" />
+          <span className="content-particle particle-d" />
+        </div>
 
+        <div className="content-inner">
           {/* Heading */}
           <h2 className="heading">
-            Mess Dekho,<br />
-            <span className="heading-secondary">Connecting Students</span>
-            <br />
-            <span className="heading-gradient">Across India</span>
+            Mess Dekho,
+            <span className="heading-line">Connecting Students</span>
+            <span className="heading-highlight">Across India</span>
           </h2>
 
           {/* Description */}
@@ -466,25 +457,6 @@ export const ConnectingCities = () => {
             <div className="stat-item">
               <div className="stat-number">500+</div>
               <p className="stat-label">Listings</p>
-            </div>
-          </div>
-
-          {/* Featured Cities */}
-          <div className="cities-list-section">
-            <h3 className="cities-list-heading">
-              <svg className="cities-list-icon" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1z" />
-              </svg>
-              Find Your Perfect Mess
-            </h3>
-
-            <div className="cities-grid">
-              {['Kolkata', 'Delhi', 'Mumbai', 'Bangalore', 'Hyderabad', 'Chennai', 'Pune', 'Ahmedabad', 'Lucknow', 'Chandigarh', 'Jaipur', 'Indore'].map((city) => (
-                <div key={city} className="city-item">
-                  <span className="city-dot-small" />
-                  <span className="city-name">{city}</span>
-                </div>
-              ))}
             </div>
           </div>
         </div>

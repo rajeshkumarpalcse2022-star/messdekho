@@ -6,6 +6,18 @@
 
 import api from './api';
 
+const clearAuthStorage = () => {
+  ['token', 'user', 'role', 'md_session'].forEach((key) => localStorage.removeItem(key));
+};
+
+const normalizeAuthResponse = (response) => {
+  const payload = response?.data || {};
+  return {
+    token: payload.token || payload.data?.token || null,
+    user: payload.user || payload.data?.user || null,
+  };
+};
+
 export const authService = {
   // Register user
   async register(userData) {
@@ -17,9 +29,12 @@ export const authService = {
     const response = await api.post('/auth/login', { email, password });
     
     // Store token and user
-    if (response.data.token) {
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify(response.data.user));
+    const { token, user } = normalizeAuthResponse(response);
+
+    if (token && user) {
+      clearAuthStorage();
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
     }
 
     return response;
@@ -37,8 +52,7 @@ export const authService = {
 
   // Logout
   async logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearAuthStorage();
     return api.post('/auth/logout');
   },
 

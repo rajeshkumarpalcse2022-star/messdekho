@@ -20,6 +20,13 @@ const bookingSchema = new mongoose.Schema(
       required: [true, 'Please provide a PG']
     },
 
+    // Owner of the PG (automatically set from PG owner)
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Please provide a PG owner']
+    },
+
     // Check-in date
     checkInDate: {
       type: Date,
@@ -42,7 +49,7 @@ const bookingSchema = new mongoose.Schema(
     // Booking status
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'active', 'completed', 'cancelled'],
+      enum: ['pending', 'approved', 'confirmed', 'active', 'completed', 'cancelled'],
       default: 'pending'
     },
 
@@ -64,6 +71,34 @@ const bookingSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: [1, 'Booking must be for at least 1 day']
+    },
+
+    // Daily rent calculation
+    dailyRent: {
+      type: Number,
+      required: [true, 'Please provide daily rent'],
+      min: [0, 'Daily rent cannot be negative']
+    },
+
+    // Total days of stay
+    totalDays: {
+      type: Number,
+      required: true,
+      min: [1, 'Total days must be at least 1']
+    },
+
+    // Stay price (before deposit)
+    stayPrice: {
+      type: Number,
+      required: [true, 'Please provide stay price'],
+      min: [0, 'Stay price cannot be negative']
+    },
+
+    // Refundable deposit (fixed at ₹1000)
+    refundableDeposit: {
+      type: Number,
+      default: 1000,
+      min: [0, 'Deposit cannot be negative']
     },
 
     // Guest information
@@ -116,7 +151,7 @@ const bookingSchema = new mongoose.Schema(
     cancelledBy: {
       type: String,
       enum: ['user', 'owner', 'admin'],
-      default: null
+      default: undefined
     },
 
     // Rating (after booking completion)
@@ -154,6 +189,7 @@ const bookingSchema = new mongoose.Schema(
 // ============================================
 
 bookingSchema.index({ user: 1, status: 1 });
+bookingSchema.index({ owner: 1, status: 1 });
 bookingSchema.index({ pg: 1, status: 1 });
 bookingSchema.index({ checkInDate: 1, checkOutDate: 1 });
 bookingSchema.index({ status: 1 });
@@ -240,18 +276,20 @@ bookingSchema.statics.getOwnerBookings = function(ownerId) {
 };
 
 // Check if PG is available for dates
-bookingSchema.statics.checkAvailability = async function(pgId, startDate, endDate) {
-  const conflictingBooking = await this.findOne({
+bookingSchema.statics.checkAvailability = async function(pgId, newCheckInDate, newCheckOutDate) {
+  console.log("CHECKING ONLY APPROVED BOOKINGS");
+  
+  const overlappingBooking = await this.findOne({
     pg: pgId,
-    status: { $in: ['pending', 'confirmed', 'active'] },
-    checkInDate: { $lt: endDate },
-    $or: [
-      { checkOutDate: null },
-      { checkOutDate: { $gt: startDate } }
-    ]
+    status: "approved",
+    checkInDate: { $lte: newCheckOutDate },
+    checkOutDate: { $gte: newCheckInDate }
   });
 
-  return !conflictingBooking;
+  console.log("OVERLAPPING BOOKING:", overlappingBooking);
+
+  // Return true if NO overlapping approved booking exists (PG IS available)
+  return !overlappingBooking;
 };
 
 // ============================================

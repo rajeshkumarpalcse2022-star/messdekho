@@ -34,12 +34,29 @@ export function AuthProvider({ children }) {
       if (!localStorage.getItem(STORAGE_KEYS.bookings)) {
         localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(SEED_BOOKINGS));
       }
+      // Prefer persisted full user object under 'user'
       const sess = safeParse(STORAGE_KEYS.session, null);
       if (sess) setUser(sess);
+      else {
+        // Backwards compatibility: try legacy md_session key
+        const legacy = safeParse('md_session', null);
+        if (legacy) setUser(legacy);
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const setSessionUser = (sess) => {
+    if (sess) {
+      localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sess));
+      setUser(sess);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.session);
+      localStorage.removeItem('user');
+      setUser(null);
+    }
+  };
 
   const login = (email, password) => {
     const users = safeParse(STORAGE_KEYS.users, []);
@@ -49,6 +66,8 @@ export function AuthProvider({ children }) {
     if (!found) return { ok: false, error: "Invalid email or password" };
     const sess = { id: found.id, name: found.name, email: found.email, role: found.role };
     localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sess));
+    // Also keep `user` key for API-backed auth compatibility
+    localStorage.setItem('user', JSON.stringify(sess));
     setUser(sess);
     return { ok: true, user: sess };
   };
@@ -71,17 +90,19 @@ export function AuthProvider({ children }) {
     localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(updated));
     const sess = { id: newUser.id, name, email, role };
     localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sess));
+    localStorage.setItem('user', JSON.stringify(sess));
     setUser(sess);
     return { ok: true, user: sess };
   };
 
   const logout = () => {
     localStorage.removeItem(STORAGE_KEYS.session);
+    localStorage.removeItem('user');
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, setSessionUser }}>
       {children}
     </AuthContext.Provider>
   );

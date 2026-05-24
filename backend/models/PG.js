@@ -165,8 +165,21 @@ pgSchema.index({ createdAt: -1 });
 // ============================================
 
 pgSchema.virtual('totalImages').get(function() {
-  return this.images.length;
+  console.log('PG VIRTUAL DEBUG - totalImages:', {
+    images: this.images,
+    type: typeof this.images,
+    isArray: Array.isArray(this.images)
+  });
+  return Array.isArray(this.images) ? this.images.length : 0;
 });
+
+pgSchema.virtual('image').get(function() {
+  const images = Array.isArray(this.images) ? this.images : [];
+  return images?.[0] || null;
+});
+
+pgSchema.set('toJSON', { virtuals: true });
+pgSchema.set('toObject', { virtuals: true });
 
 // ============================================
 // METHODS
@@ -174,7 +187,11 @@ pgSchema.virtual('totalImages').get(function() {
 
 // Get available rooms count
 pgSchema.methods.getAvailableRooms = function() {
-  return this.roomsAvailable;
+  console.log('PG METHOD DEBUG - getAvailableRooms:', {
+    roomsAvailable: this.roomsAvailable,
+    type: typeof this.roomsAvailable
+  });
+  return this.roomsAvailable || 0;
 };
 
 // Mark as approved
