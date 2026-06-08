@@ -7,6 +7,7 @@ export const Navbar = () => {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
+  const logoSrc = "/messdekho-logo.png";
 
   const dashHref =
     user?.role === "admin"
@@ -29,13 +30,13 @@ export const Navbar = () => {
       data-testid="app-navbar"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
-        <Link to="/" className="flex cursor-pointer items-center gap-2" data-testid="nav-logo-link">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-soft">
-            <Home className="h-5 w-5" />
-          </div>
-          <span className="font-heading text-xl font-bold tracking-tight text-gray-900">
-            Mess<span className="text-emerald-700">Dekho</span>
-          </span>
+        <Link to="/" className="flex shrink-0 cursor-pointer items-center gap-2" data-testid="nav-logo-link">
+          <img
+            src={logoSrc}
+            alt="MessDekho"
+            className="h-10 w-auto max-w-none object-contain md:h-[30px]"
+            loading="eager"
+          />
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex">
