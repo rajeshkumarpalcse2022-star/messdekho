@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, CircleHelp, History, LifeBuoy, MessageSquare, ShieldCheck } from "lucide-react";
+// Logo image located in the public folder (served from root)
+const messDekhoLogo = "/messdekho-logo.png";
 
 const QUICK_CATEGORIES = [
   "Finding PG in my city",
@@ -12,11 +14,7 @@ const SupportSidebar = ({ previousChats = [], onSelectCategory }) => {
   return (
     <aside className="support-sidebar">
       <div className="support-sidebar-brand">
-        <div className="support-logo">MD</div>
-        <div>
-          <div className="support-brand-title">MessDekho</div>
-          <div className="support-brand-subtitle">AI Support</div>
-        </div>
+        <img src={messDekhoLogo} alt="MessDekho" className="sidebar-logo" />
       </div>
 
       <div className="support-sidebar-section">

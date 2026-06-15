@@ -7,7 +7,9 @@
    SUPPORT PAGE LAYOUT
    ============================================ */
 .support-page {
-  min-height: 100vh;
+  /* Ensure the page occupies full viewport height and prevents outer scrolling */
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   background:
     radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.14), transparent 40%),
@@ -43,6 +45,22 @@
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   color: white;
   box-shadow: 0 10px 25px rgba(16, 185, 129, 0.35);
+}
+
+/* New logo styling for sidebar branding */
+.sidebar-logo {
+  width: 160px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.ai-support-text {
+  margin-top: 8px;
+  font-size: 20px;
+  color: #cbd5e1;
+  font-weight: 500;
+  text-align: left;
 }
 
 .support-brand-title {
@@ -150,17 +168,19 @@
 
 .support-main {
   flex: 1;
-  padding: 1.25rem;
+  /* Remove extra padding that adds vertical space */
+  padding: 0;
+  height: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  /* No overflow here; scrolling is handled inside .chat-messages */
 }
 
 .support-chat-panel {
   width: min(980px, 100%);
-  height: calc(100vh - 2.5rem);
-  min-height: 650px;
-  max-height: 920px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   border-radius: 1.35rem;
   overflow: hidden;
 }
@@ -193,6 +213,11 @@
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   border-bottom: none;
   gap: 1rem;
+  /* Keep header fixed at the top of the chat area */
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 .chat-header-content {
@@ -465,6 +490,48 @@
   transition: all 0.2s ease;
   flex-shrink: 0;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+}
+
+/* ====================================================
+   AI THINKING INDICATOR (glowing icon + typing dots)
+   ==================================================== */
+/* AI thinking indicator container */
+.ai-thinking-container {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+
+/* Small elegant sparkle icon (24x24) */
+.ai-thinking-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px; /* size of the sparkle */
+  color: #78a0ff;
+  /* soft glow */
+  text-shadow:
+    0 0 4px rgba(120, 160, 255, 0.6),
+    0 0 8px rgba(120, 160, 255, 0.4);
+  animation: aiPulse 2s infinite ease-in-out, aiRotate 6s linear infinite;
+}
+
+/* Use a sparkle character as content */
+.ai-thinking-icon::before {
+  content: "✨";
+}
+
+@keyframes aiPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+@keyframes aiRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .chat-send-btn:hover:not(:disabled) {

@@ -50,11 +50,8 @@ const ChatWindow = ({ onClose, onSendMessage, isLoading, messages }) => {
       <div className="chat-header">
         <div className="chat-header-content">
           <div className="relative">
-            <img
-              src={AGENT_AVATAR}
-              alt="AI Support"
-              className="chat-avatar"
-            />
+            {/* Use MessDekho logo instead of generic avatar */}
+            <div className="support-logo" aria-label="MessDekho AI Support Logo" />
             <span className="chat-online-indicator" />
           </div>
           <div className="chat-header-info">
@@ -82,7 +79,9 @@ const ChatWindow = ({ onClose, onSendMessage, isLoading, messages }) => {
         ))}
 
         {isLoading && (
-          <div className="flex justify-start">
+          <div className="flex items-start ai-thinking-container">
+            {/* Glowing AI indicator placed left of the typing bubble */}
+            <div className="ai-thinking-icon" aria-label="AI is thinking" />
             <div className="rounded-2xl rounded-bl-md bg-gray-100 px-4 py-2.5">
               <TypingIndicator />
             </div>
