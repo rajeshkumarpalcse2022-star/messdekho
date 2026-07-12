@@ -1,11 +1,15 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Home, LogOut, Menu, Search, UserCircle2, X } from "lucide-react";
-import { useState } from "react";
+import { Home, LogOut, Menu, Search, UserCircle2, X, ChevronDown } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
+
+const CITIES = ["Bengaluru", "Mumbai", "Pune", "Delhi", "Kolkata", "Hyderabad", "Chennai", "Ahmedabad"];
 
 export const Navbar = () => {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [cityDropdown, setCityDropdown] = useState(false);
+  const dropdownRef = useRef(null);
   const nav = useNavigate();
   const logoSrc = "/messdekho-logo.png";
 
@@ -19,10 +23,19 @@ export const Navbar = () => {
   const handleLogout = () => {
     logout();
     setOpen(false);
-    // DEBUG: suppress navigation on logout while debugging auth flow
-    // nav("/");
     console.log("DEBUG: Navbar logout navigation suppressed");
   };
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setCityDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
 
   return (
     <header
@@ -49,26 +62,41 @@ export const Navbar = () => {
           >
             Browse PGs
           </NavLink>
+
+          {/* Cities Dropdown */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => setCityDropdown((v) => !v)}
+              className="flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-emerald-700"
+              data-testid="nav-cities-dropdown"
+            >
+              Cities
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${cityDropdown ? "rotate-180" : ""}`} />
+            </button>
+            {cityDropdown && (
+              <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-gray-100 bg-white py-2 shadow-lg">
+                {CITIES.map((city) => (
+                  <Link
+                    key={city}
+                    to={`/listings?city=${city}`}
+                    onClick={() => setCityDropdown(false)}
+                    className="block px-4 py-2 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700"
+                  >
+                    {city}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
           <NavLink
-            to="/listings?city=Bengaluru"
-            className="text-sm font-medium text-gray-600 hover:text-emerald-700"
-            data-testid="nav-bengaluru-link"
+            to="/about"
+            className={({ isActive }) =>
+              `text-sm font-medium transition-colors ${isActive ? "text-emerald-700" : "text-gray-600 hover:text-emerald-700"}`
+            }
+            data-testid="nav-about-link"
           >
-            Bengaluru
-          </NavLink>
-          <NavLink
-            to="/listings?city=Mumbai"
-            className="text-sm font-medium text-gray-600 hover:text-emerald-700"
-            data-testid="nav-mumbai-link"
-          >
-            Mumbai
-          </NavLink>
-          <NavLink
-            to="/listings?city=Pune"
-            className="text-sm font-medium text-gray-600 hover:text-emerald-700"
-            data-testid="nav-pune-link"
-          >
-            Pune
+            About Us
           </NavLink>
         </nav>
 
@@ -126,6 +154,24 @@ export const Navbar = () => {
           <div className="flex flex-col gap-3">
             <Link to="/listings" onClick={() => setOpen(false)} className="flex items-center gap-2 text-gray-700">
               <Search className="h-4 w-4" /> Browse PGs
+            </Link>
+            <div className="border-t border-gray-100 pt-2">
+              <div className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-1">Cities</div>
+              <div className="flex flex-wrap gap-2">
+                {CITIES.map((city) => (
+                  <Link
+                    key={city}
+                    to={`/listings?city=${city}`}
+                    onClick={() => setOpen(false)}
+                    className="rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 hover:border-emerald-300 hover:text-emerald-700"
+                  >
+                    {city}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <Link to="/about" onClick={() => setOpen(false)} className="text-gray-700">
+              About Us
             </Link>
             {user ? (
               <>

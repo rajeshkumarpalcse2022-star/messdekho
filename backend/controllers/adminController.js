@@ -6,44 +6,43 @@ const { PG, User, Booking } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 
 // ============================================
-// GET ALL PGs (Admin - including unapproved)
+// GET ALL PGs (Admin - all, pending, approved)
 // ============================================
 
 exports.getAllPGs = async (req, res, next) => {
   try {
-    const { city } = req.query;
+    const { city, status } = req.query;
 
     // Check admin authorization
     if (req.user.role !== 'admin') {
       return next(new AppError('Only admins can access this route', 403));
     }
 
-    const pendingPGs = await PG.find({
-      $or: [
+    let filter = {};
+
+    if (status === 'approved') {
+      filter.isApproved = true;
+    } else if (status === 'pending') {
+      filter.$or = [
         { status: 'pending' },
-        {
-          status: { $exists: false },
-          isApproved: false
-        }
-      ]
-    })
+        { status: { $exists: false }, isApproved: false }
+      ];
+    }
+    // status === 'all' or omitted → no filter, return everything
+
+    let pgs = await PG.find(filter)
       .populate('owner', 'name email')
       .sort({ createdAt: -1 });
 
-    console.log('PENDING PG COUNT:', pendingPGs.length);
-    console.log('PENDING PGS:', pendingPGs);
-
-    let filteredPendingPGs = pendingPGs;
-
     if (city) {
-      filteredPendingPGs = pendingPGs.filter((pg) =>
+      pgs = pgs.filter((pg) =>
         (pg.city || '').toLowerCase().includes(String(city).toLowerCase())
       );
     }
 
     res.status(200).json({
       success: true,
-      pgs: filteredPendingPGs
+      pgs
     });
 
   } catch (error) {
@@ -119,6 +118,36 @@ exports.rejectPG = async (req, res, next) => {
       data: {
         message: `PG "${pg.title}" has been rejected.`
       }
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ============================================
+// DELETE PG (Admin only)
+// ============================================
+
+exports.deletePG = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (req.user.role !== 'admin') {
+      return next(new AppError('Only admins can delete PGs', 403));
+    }
+
+    const pg = await PG.findById(id);
+
+    if (!pg) {
+      return next(new AppError('PG not found', 404));
+    }
+
+    await PG.findByIdAndDelete(id);
+
+    res.status(200).json({
+      status: 'success',
+      message: `PG "${pg.title}" deleted successfully`
     });
 
   } catch (error) {

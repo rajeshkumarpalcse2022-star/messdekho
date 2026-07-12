@@ -128,7 +128,7 @@ const bookingSchema = new mongoose.Schema(
     // Payment information
     paymentStatus: {
       type: String,
-      enum: ['pending', 'completed', 'failed', 'refunded'],
+      enum: ['pending', 'partial', 'completed', 'failed', 'refunded'],
       default: 'pending'
     },
 
@@ -176,6 +176,55 @@ const bookingSchema = new mongoose.Schema(
 
     ownerApprovedAt: {
       type: Date,
+      default: null
+    },
+
+    // Rental Payment fields
+    paymentMode: {
+      type: String,
+      enum: ['full', 'monthly', null],
+      default: null
+    },
+    depositPaid: {
+      type: Boolean,
+      default: false
+    },
+    paidMonths: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    totalMonths: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    nextDueDate: {
+      type: Date,
+      default: null
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    remainingAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    monthlyRent: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    rentalDeposit: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    razorpayCustomerId: {
+      type: String,
       default: null
     }
   },
@@ -277,19 +326,46 @@ bookingSchema.statics.getOwnerBookings = function(ownerId) {
 
 // Check if PG is available for dates
 bookingSchema.statics.checkAvailability = async function(pgId, newCheckInDate, newCheckOutDate) {
-  console.log("CHECKING ONLY APPROVED BOOKINGS");
-  
-  const overlappingBooking = await this.findOne({
+  console.log('========== AVAILABILITY CHECK ==========');
+  console.log('PG ID:', pgId);
+  console.log('Requested check-in:', new Date(newCheckInDate).toISOString());
+  console.log('Requested check-out:', new Date(newCheckOutDate).toISOString());
+
+  const blockingStatuses = ['approved', 'confirmed', 'active'];
+
+  const allBookings = await this.find({
     pg: pgId,
-    status: "approved",
-    checkInDate: { $lte: newCheckOutDate },
-    checkOutDate: { $gte: newCheckInDate }
+    status: { $in: blockingStatuses }
+  }).select('checkInDate checkOutDate status');
+
+  console.log(`Found ${allBookings.length} blocking booking(s) for this PG:`);
+  allBookings.forEach((b, i) => {
+    console.log(`  [${i + 1}] ID=${b._id} status=${b.status} checkIn=${b.checkInDate} checkOut=${b.checkOutDate}`);
   });
 
-  console.log("OVERLAPPING BOOKING:", overlappingBooking);
+  const overlappingBooking = allBookings.find(b => {
+    const existingCheckIn = new Date(b.checkInDate);
+    const existingCheckOut = b.checkOutDate ? new Date(b.checkOutDate) : null;
+    const reqCheckIn = new Date(newCheckInDate);
+    const reqCheckOut = new Date(newCheckOutDate);
 
-  // Return true if NO overlapping approved booking exists (PG IS available)
-  return !overlappingBooking;
+    if (!existingCheckOut) {
+      console.log(`  Booking ${b._id}: checkOut is null, skipping overlap check`);
+      return false;
+    }
+
+    const overlaps = existingCheckIn < reqCheckOut && existingCheckOut > reqCheckIn;
+    console.log(`  Booking ${b._id}: existing=[${existingCheckIn.toISOString()} to ${existingCheckOut.toISOString()}] requested=[${reqCheckIn.toISOString()} to ${reqCheckOut.toISOString()}] overlaps=${overlaps}`);
+    return overlaps;
+  });
+
+  if (overlappingBooking) {
+    console.log('RESULT: NOT AVAILABLE (overlap found)');
+    return false;
+  }
+
+  console.log('RESULT: AVAILABLE (no overlap)');
+  return true;
 };
 
 // ============================================

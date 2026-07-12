@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, Check, Edit3, EyeOff, Plus, RefreshCw, Trash2 } fro
 const MENU = [
   { to: '/admin', label: 'Overview' },
   { to: '/admin/users', label: 'Users' },
+  { to: '/admin/all-pgs', label: 'All PGs' },
   { to: '/admin/homepage-cities', label: 'Homepage Cities', end: true }
 ];
 

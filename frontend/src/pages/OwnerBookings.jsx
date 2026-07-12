@@ -118,15 +118,20 @@ export default function OwnerBookings() {
                 <th className="px-4 py-3 text-left">Move-in</th>
                 <th className="px-4 py-3 text-left">Nights</th>
                 <th className="px-4 py-3 text-left">Total Price</th>
+                <th className="px-4 py-3 text-left">Payment</th>
                 <th className="px-4 py-3 text-left">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {(Array.isArray(bookingRows) ? bookingRows : []).length === 0 ? (
-                <tr><td colSpan={7} className="p-10 text-center text-gray-500">No booking requests yet.</td></tr>
+                <tr><td colSpan={8} className="p-10 text-center text-gray-500">No booking requests yet.</td></tr>
               ) : (
-                bookingRows.map((booking) => (
+                bookingRows.map((booking) => {
+                  const paymentLabels = { completed: "Paid", partial: "Partial", pending: "Awaiting", failed: "Failed" };
+                  const paymentColors = { completed: "bg-emerald-50 text-emerald-700", partial: "bg-amber-50 text-amber-700", pending: "bg-orange-50 text-orange-700", failed: "bg-rose-50 text-rose-700" };
+                  const ps = booking?.paymentStatus || "pending";
+                  return (
                   <tr key={booking?._id || `${booking?.user?.email || "booking"}-${booking?.checkInDate || "na"}`} className="hover:bg-gray-50" data-testid={`owner-booking-${booking?._id || "unknown"}`}>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-gray-900">{booking?.user?.name || "Unknown User"}</div>
@@ -136,6 +141,12 @@ export default function OwnerBookings() {
                     <td className="px-4 py-3 text-gray-600">{booking?.checkInDate ? new Date(booking.checkInDate).toLocaleDateString("en-IN") : "Not set"}</td>
                     <td className="px-4 py-3 text-gray-600">{booking?.numberOfDays ?? 0}</td>
                     <td className="px-4 py-3 font-semibold text-gray-900">₹{booking?.totalPrice?.toLocaleString("en-IN") || "0"}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${paymentColors[ps] || "bg-gray-100 text-gray-600"}`}>
+                        {paymentLabels[ps] || ps}
+                      </span>
+                      {booking?.paidAmount > 0 && <div className="text-[10px] text-gray-400 mt-0.5">₹{booking.paidAmount.toLocaleString("en-IN")} paid</div>}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         booking?.status === "approved" || booking?.status === "confirmed" ? "bg-emerald-50 text-emerald-700" :
@@ -168,7 +179,8 @@ export default function OwnerBookings() {
                       )}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

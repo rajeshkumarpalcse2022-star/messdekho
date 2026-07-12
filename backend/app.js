@@ -18,6 +18,9 @@ const bookingRoutes = require('./routes/booking');
 const adminRoutes = require('./routes/admin');
 const homepageCityRoutes = require('./routes/homepageCityRoutes');
 const testRoutes = require('./routes/testRoutes');
+const paymentRoutes = require('./routes/payment');
+const otpRoutes = require('./routes/otp');
+const aiSearchRoutes = require('./routes/aiSearch');
 
 // Create Express app
 const app = express();
@@ -88,6 +91,9 @@ app.use('/api/pg', pgRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/homepage-cities', homepageCityRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/otp', otpRoutes);
+app.use('/api', aiSearchRoutes);
 
 // ============================================
 // 404 NOT FOUND HANDLER

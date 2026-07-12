@@ -22,7 +22,7 @@ const sameId = (left, right) => safeId(left) === safeId(right);
 
 exports.createPG = async (req, res, next) => {
   try {
-    const { title, description, price, location, city, address, roomsAvailable, type, occupancy, facilities, latitude, longitude } = req.body;
+    const { title, description, price, location, city, address, roomsAvailable, type, occupancy, facilities, latitude, longitude, minimumStayMonths } = req.body;
 
     console.log('Create PG req.body:', req.body);
     console.log('Create PG req.user:', req.user);
@@ -50,7 +50,8 @@ exports.createPG = async (req, res, next) => {
       latitude,
       longitude,
       images,
-      owner: req.user._id
+      owner: req.user._id,
+      minimumStayMonths: Number(minimumStayMonths) || 0
     });
 
     // Populate owner details
@@ -172,7 +173,7 @@ exports.getPG = async (req, res, next) => {
 exports.updatePG = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { title, description, price, roomsAvailable, type, occupancy, facilities, isActive } = req.body;
+    const { title, description, price, roomsAvailable, type, occupancy, facilities, isActive, minimumStayMonths } = req.body;
 
     const pg = await PG.findById(id);
 
@@ -194,6 +195,7 @@ exports.updatePG = async (req, res, next) => {
     if (occupancy) pg.occupancy = occupancy;
     if (facilities) pg.facilities = facilities;
     if (isActive !== undefined) pg.isActive = isActive;
+    if (minimumStayMonths !== undefined) pg.minimumStayMonths = Number(minimumStayMonths) || 0;
 
     // Add new images if uploaded
     if (req.uploadedImageUrls) {

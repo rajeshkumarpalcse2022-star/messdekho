@@ -41,6 +41,14 @@ router.delete(
   adminController.rejectPG
 );
 
+// DELETE /api/admin/pg/:id - Delete PG (admin)
+router.delete(
+  '/pg/:id',
+  protect,
+  authorize('admin'),
+  adminController.deletePG
+);
+
 // ============================================
 // USER MANAGEMENT
 // ============================================

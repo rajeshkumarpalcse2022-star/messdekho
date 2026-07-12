@@ -144,6 +144,14 @@ const pgSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true
+    },
+
+    // Minimum stay in months (0 = no minimum)
+    minimumStayMonths: {
+      type: Number,
+      default: 0,
+      min: [0, 'Minimum stay cannot be negative'],
+      max: [36, 'Maximum minimum stay is 36 months']
     }
   },
   {

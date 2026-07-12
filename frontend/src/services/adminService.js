@@ -22,6 +22,11 @@ export const adminService = {
     return api.delete(`/admin/pg/${id}/reject`, { data: { reason } });
   },
 
+  // Delete PG (admin)
+  async deletePG(id) {
+    return api.delete(`/admin/pg/${id}`);
+  },
+
   // Get all users
   async getAllUsers(filters = {}) {
     return api.get('/admin/users', { params: filters });

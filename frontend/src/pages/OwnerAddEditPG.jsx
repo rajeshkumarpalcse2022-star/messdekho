@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { createPG } from "@/api/pg";
+import pgService from "@/services/pgService";
 import { dataStore, useAuth } from "@/context/AuthContext";
-import { ALL_FACILITIES, CITIES, PG_TYPES, SHARING_TYPES } from "@/data/mockData";
+import LocationPicker from "@/components/maps/LocationPicker";
+import { cities } from "@/constants/cities";
+import { ALL_FACILITIES, PG_TYPES, SHARING_TYPES } from "@/data/mockData";
 import { CalendarCheck, ImagePlus, LayoutDashboard, Plus, Save, X } from "lucide-react";
 
 const MENU = [
@@ -31,15 +34,58 @@ export default function OwnerAddEditPG() {
       title: "",
       city: "Bengaluru",
       location: "",
+      address: "",
+      latitude: null,
+      longitude: null,
       price: 8000,
       type: "Boys PG",
       sharing: "Double Sharing",
       description: "",
       facilities: ["Wi-Fi", "Meals"],
       images: DEFAULT_IMGS.slice(0, 2),
+      minimumStayMonths: 0,
     }
   );
   const [imgUrl, setImgUrl] = useState("");
+
+  // When editing, fetch latest PG data from backend (includes minimumStayMonths)
+  useEffect(() => {
+    if (!id) return;
+    pgService.getPGById(id)
+      .then((res) => {
+        const pg = res?.data?.data?.pg || res?.data?.data;
+        if (pg) {
+          setForm((prev) => ({
+            ...prev,
+            title: pg.title || prev.title,
+            city: pg.city || prev.city,
+            location: pg.location || prev.location,
+            address: pg.address || prev.address,
+            latitude: pg.latitude ?? prev.latitude,
+            longitude: pg.longitude ?? prev.longitude,
+            price: pg.price || prev.price,
+            type: pg.type || prev.type,
+            sharing: pg.occupancy ? pg.occupancy + " Sharing" : prev.sharing,
+            description: pg.description || prev.description,
+            facilities: pg.facilities || prev.facilities,
+            images: (pg.images && pg.images.length > 0) ? pg.images : prev.images,
+            minimumStayMonths: pg.minimumStayMonths ?? 0,
+          }));
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch PG for editing:", err);
+      });
+  }, [id]);
+
+  const handleMapLocationChange = (next) =>
+    setForm((prev) => ({
+      ...prev,
+      location: next?.address?.trim() ? next.address.trim() : prev.location,
+      address: next?.address?.trim() || prev.address || "",
+      latitude: typeof next?.latitude === "number" ? next.latitude : prev.latitude ?? null,
+      longitude: typeof next?.longitude === "number" ? next.longitude : prev.longitude ?? null,
+    }));
 
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
   const toggleFacility = (f) =>
@@ -93,11 +139,32 @@ export default function OwnerAddEditPG() {
     }
 
     if (editing) {
-      dataStore.updatePG(editing.id, form);
-      toast.success("PG updated");
-      // DEBUG: navigation disabled to avoid redirect loop while debugging
-      // nav("/owner");
-      console.log("DEBUG: OwnerAddEditPG navigation suppressed to /owner");
+      setSaving(true);
+      const updatePayload = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        price: Number(form.price),
+        roomsAvailable: 1,
+        type: normalizeType(form.type),
+        occupancy: normalizeOccupancy(form.sharing),
+        facilities: normalizeFacilities(form.facilities),
+        minimumStayMonths: Number(form.minimumStayMonths) || 0,
+      };
+      pgService.updatePG(editing.id, updatePayload)
+        .then((response) => {
+          const updated = response.data?.data?.pg;
+          if (updated) {
+            dataStore.updatePG(editing.id, { ...form, minimumStayMonths: updatePayload.minimumStayMonths });
+          }
+          toast.success("PG updated successfully");
+          console.log("DEBUG: OwnerAddEditPG update navigation suppressed to /owner");
+        })
+        .catch((error) => {
+          const message = error?.response?.data?.message || error?.message || "Failed to update PG";
+          toast.error(message);
+          console.error("PG update error:", error);
+        })
+        .finally(() => setSaving(false));
       return;
     }
 
@@ -108,11 +175,14 @@ export default function OwnerAddEditPG() {
       location: form.location.trim(),
       city: form.city,
       address: form.location.trim(),
+      latitude: form.latitude ?? null,
+      longitude: form.longitude ?? null,
       roomsAvailable: 1,
       type: normalizeType(form.type),
       occupancy: normalizeOccupancy(form.sharing),
       facilities: normalizeFacilities(form.facilities),
       images: form.images,
+      minimumStayMonths: Number(form.minimumStayMonths) || 0,
     };
 
     console.log("IMAGE URL:", imgUrl);
@@ -174,9 +244,38 @@ export default function OwnerAddEditPG() {
           <div className="grid gap-5 md:grid-cols-2">
             <Input label="PG Title" value={form.title} onChange={(v) => set("title", v)} placeholder="e.g. Green Meadow Residency" testId="input-title" />
             <Input label="Locality" value={form.location} onChange={(v) => set("location", v)} placeholder="e.g. HSR Layout, Bengaluru" testId="input-location" />
-            <Select label="City" value={form.city} onChange={(v) => set("city", v)} options={CITIES} testId="input-city" />
+            <label className="block">
+              <div className="text-sm font-semibold text-gray-800">City</div>
+              <select
+                value={form.city}
+                onChange={(e) => set("city", e.target.value)}
+                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30"
+                data-testid="input-city"
+              >
+                {cities.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Select label="Type" value={form.type} onChange={(v) => set("type", v)} options={PG_TYPES} testId="input-type" />
           </div>
+        </Section>
+
+        <Section title="Pick location on map" hint="Search a place, click the map, or drag the marker to fill address and coordinates automatically.">
+          <LocationPicker
+            value={{
+              address: form.address || form.location,
+              latitude: form.latitude,
+              longitude: form.longitude,
+            }}
+            city={form.city}
+            onChange={handleMapLocationChange}
+            onError={(message) => toast.error(message)}
+            disabled={saving}
+            fallbackMessage="Map input is optional. You can still publish the PG with manual details if needed."
+          />
         </Section>
 
         <Section title="Pricing & sharing">
@@ -189,6 +288,26 @@ export default function OwnerAddEditPG() {
               testId="input-price"
             />
             <Select label="Room sharing" value={form.sharing} onChange={(v) => set("sharing", v)} options={SHARING_TYPES} testId="input-sharing" />
+          </div>
+        </Section>
+
+        <Section title="Minimum Stay Requirement" hint="Optionally require residents to stay for a minimum duration.">
+          <div className="grid gap-5 md:grid-cols-2">
+            <label className="block">
+              <div className="text-sm font-semibold text-gray-800">Minimum Stay</div>
+              <select
+                value={form.minimumStayMonths}
+                onChange={(e) => set("minimumStayMonths", Number(e.target.value))}
+                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30"
+                data-testid="input-minimum-stay"
+              >
+                <option value={0}>No Minimum Stay</option>
+                <option value={1}>1 Month</option>
+                <option value={3}>3 Months</option>
+                <option value={6}>6 Months</option>
+                <option value={12}>12 Months</option>
+              </select>
+            </label>
           </div>
         </Section>
 

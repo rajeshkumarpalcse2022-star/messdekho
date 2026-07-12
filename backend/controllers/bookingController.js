@@ -56,19 +56,35 @@ exports.createBooking = async (req, res, next) => {
       return next(new AppError('This PG is not approved yet', 400));
     }
 
-    console.log('AVAILABILITY CHECK - PG:', { pgId, checkinDate: checkin.toISOString(), checkoutDate: (checkout || new Date(checkin.getTime() + 24 * 60 * 60 * 1000)).toISOString() });
+    // Minimum stay validation - never trust frontend, always recalculate
+    const minimumStayMonths = pg.minimumStayMonths || 0;
+    let effectiveCheckOut;
 
-    // Check availability - ONLY approved bookings block dates
-    const isAvailable = await Booking.checkAvailability(
-      pgId,
-      checkin,
-      checkout || new Date(checkin.getTime() + 24 * 60 * 60 * 1000)
-    );
+    if (minimumStayMonths > 0) {
+      // Calculate required checkout date: checkInDate + minimumStayMonths
+      const requiredCheckOut = new Date(checkin);
+      requiredCheckOut.setMonth(requiredCheckOut.getMonth() + minimumStayMonths);
 
-    console.log('AVAILABILITY RESULT:', isAvailable ? 'AVAILABLE' : 'BLOCKED BY APPROVED BOOKING');
+      // If user sent checkout, validate it meets minimum stay
+      if (checkout && checkout < requiredCheckOut) {
+        return next(new AppError(`This PG requires a minimum stay of ${minimumStayMonths} month(s). Check-out must be on or after ${requiredCheckOut.toISOString().slice(0, 10)}`, 400));
+      }
+
+      // Always use backend-calculated checkout (never trust frontend)
+      effectiveCheckOut = requiredCheckOut;
+      console.log('MINIMUM STAY ENFORCED:', { minimumStayMonths, requiredCheckOut: requiredCheckOut.toISOString() });
+    } else {
+      // No minimum stay - use provided checkout or default to checkin + 1 day
+      effectiveCheckOut = checkout || new Date(checkin.getTime() + 24 * 60 * 60 * 1000);
+    }
+
+    console.log('AVAILABILITY CHECK - PG:', { pgId, checkinDate: checkin.toISOString(), checkoutDate: effectiveCheckOut.toISOString() });
+    const isAvailable = await Booking.checkAvailability(pgId, checkin, effectiveCheckOut);
+
+    console.log('AVAILABILITY RESULT:', isAvailable ? 'AVAILABLE' : 'NOT AVAILABLE - date overlap exists');
 
     if (!isAvailable) {
-      console.log('BOOKING REJECTED: PG not available (approved booking exists for these dates)');
+      console.log('BOOKING REJECTED: PG not available for requested dates (overlap with existing booking)');
       return next(new AppError('PG is not available for selected dates', 400));
     }
 
@@ -81,9 +97,8 @@ exports.createBooking = async (req, res, next) => {
     const monthlyRent = pg.price || 0;
     const dailyRent = Math.round(monthlyRent / 30);
     
-    // Calculate total days from check-in to today (or to checkout if provided)
-    const endDate = checkout || new Date();
-    const diffTime = Math.abs(endDate - checkin);
+    // Use effectiveCheckOut (backend-enforced) for pricing, not user-provided checkout
+    const diffTime = Math.abs(effectiveCheckOut - checkin);
     const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     // Calculate stay price and total with fixed deposit
@@ -92,12 +107,13 @@ exports.createBooking = async (req, res, next) => {
     const totalPrice = stayPrice + refundableDeposit;
 
     // Create booking
+    const totalMonths = Math.max(1, Math.ceil(totalDays / 30));
     const bookingData = {
       user: req.user._id,
       owner: pg.owner,
       pg: pgId,
       checkInDate: checkin,
-      checkOutDate: checkout,
+      checkOutDate: effectiveCheckOut,
       roomsBooked,
       numberOfDays: totalDays,
       pricePerDay: dailyRent,
@@ -106,6 +122,8 @@ exports.createBooking = async (req, res, next) => {
       stayPrice,
       refundableDeposit,
       totalPrice,
+      monthlyRent,
+      totalMonths,
       guestName,
       guestEmail,
       guestPhone,
@@ -434,6 +452,11 @@ exports.approveBooking = async (req, res) => {
     if (!booking.totalPrice) {
       booking.totalPrice = booking.stayPrice + booking.refundableDeposit;
     }
+
+    // Set monthlyRent and totalMonths for payment calculation
+    booking.monthlyRent = monthlyRent;
+    const diffMonths = Math.ceil(booking.totalDays / 30);
+    booking.totalMonths = Math.max(1, diffMonths);
 
     booking.owner = pg.owner;
 

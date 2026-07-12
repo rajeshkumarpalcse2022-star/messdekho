@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { dataStore } from "@/context/AuthContext";
 import { adminService } from "@/services/adminService";
+import { paymentService } from "@/services/paymentService";
 import { getPGImageUrl } from "@/utils/pgImage";
-import { BedDouble, Check, LayoutDashboard, MapPinned, Shield, Trash2, Users, X } from "lucide-react";
+import { BedDouble, Check, LayoutDashboard, MapPinned, Shield, Trash2, Users, X, IndianRupee, CreditCard, Clock } from "lucide-react";
 
 const MENU = [
   { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/admin/users", label: "Users", icon: Users },
+  { to: "/admin/all-pgs", label: "All PGs", icon: BedDouble },
   { to: "/admin/homepage-cities", label: "Homepage Cities", icon: MapPinned },
 ];
 
@@ -18,6 +20,8 @@ export default function AdminDashboard() {
   const [loadingPGs, setLoadingPGs] = useState(true);
   const [loadingError, setLoadingError] = useState("");
   const [tick, setTick] = useState(0);
+  const [paymentBookings, setPaymentBookings] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(true);
   const navigate = useNavigate();
 
   const pgs = dataStore.getPGs();
@@ -46,8 +50,22 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadPendingPGs();
+    loadPaymentData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);
+
+  const loadPaymentData = async () => {
+    try {
+      setLoadingPayments(true);
+      const response = await adminService.getAllBookings();
+      const allBookings = response?.data?.data?.bookings || response?.data?.bookings || [];
+      setPaymentBookings(allBookings.filter(b => b.paymentStatus === 'completed' || b.paymentStatus === 'partial'));
+    } catch (error) {
+      console.error("Failed to load payment data:", error);
+    } finally {
+      setLoadingPayments(false);
+    }
+  };
 
   const approve = async (pg) => {
     try {
@@ -139,6 +157,89 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Payment Info Section */}
+      <h3 className="mt-10 font-heading text-xl font-semibold flex items-center gap-2">
+        <IndianRupee className="h-5 w-5 text-emerald-700" /> Payment Info
+      </h3>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-soft">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <IndianRupee className="h-5 w-5" />
+          </div>
+          <div className="mt-4 text-xs uppercase tracking-widest text-gray-400">Total Revenue</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-gray-900">
+            ₹{paymentBookings.reduce((sum, b) => sum + (b.paidAmount || 0), 0).toLocaleString("en-IN")}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-soft">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+            <CreditCard className="h-5 w-5" />
+          </div>
+          <div className="mt-4 text-xs uppercase tracking-widest text-gray-400">Paid Bookings</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-gray-900">{paymentBookings.length}</div>
+        </div>
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-soft">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700">
+            <Clock className="h-5 w-5" />
+          </div>
+          <div className="mt-4 text-xs uppercase tracking-widest text-gray-400">Pending Payments</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-gray-900">
+            {bookings.filter(b => b.paymentStatus !== 'completed').length}
+          </div>
+        </div>
+      </div>
+
+      {/* Payment History Table */}
+      <div className="mt-5 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-soft">
+        <table className="w-full text-sm" data-testid="admin-payments-table">
+          <thead className="bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
+            <tr>
+              <th className="px-4 py-3 text-left">User</th>
+              <th className="px-4 py-3 text-left">PG</th>
+              <th className="px-4 py-3 text-left">Amount</th>
+              <th className="px-4 py-3 text-left">Mode</th>
+              <th className="px-4 py-3 text-left">Status</th>
+              <th className="px-4 py-3 text-left">Paid</th>
+              <th className="px-4 py-3 text-left">Remaining</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {loadingPayments ? (
+              <tr><td colSpan={7} className="p-10 text-center text-gray-500">Loading payment data...</td></tr>
+            ) : paymentBookings.length === 0 ? (
+              <tr><td colSpan={7} className="p-10 text-center text-gray-500">No payment records found.</td></tr>
+            ) : paymentBookings.map((b) => (
+              <tr key={b._id} className="hover:bg-gray-50">
+                <td className="px-4 py-3">
+                  <div className="font-semibold text-gray-900">{b.user?.name || 'N/A'}</div>
+                  <div className="text-xs text-gray-500">{b.user?.email || ''}</div>
+                </td>
+                <td className="px-4 py-3 text-gray-700">{b.pg?.title || 'N/A'}</td>
+                <td className="px-4 py-3 font-semibold text-gray-900">₹{b.totalPrice?.toLocaleString("en-IN") || '0'}</td>
+                <td className="px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    b.paymentMode === 'full' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'
+                  }`}>
+                    {b.paymentMode === 'full' ? 'One-Time' : 'Monthly'}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    b.paymentStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' :
+                    b.paymentStatus === 'partial' ? 'bg-amber-50 text-amber-700' :
+                    'bg-orange-50 text-orange-700'
+                  }`}>
+                    {b.paymentStatus === 'completed' ? 'Paid' : b.paymentStatus === 'partial' ? 'Partial' : 'Pending'}
+                  </span>
+                </td>
+                <td className="px-4 py-3 font-semibold text-emerald-700">₹{(b.paidAmount || 0).toLocaleString("en-IN")}</td>
+                <td className="px-4 py-3 font-semibold text-orange-700">₹{(b.remainingAmount || 0).toLocaleString("en-IN")}</td>
               </tr>
             ))}
           </tbody>

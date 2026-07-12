@@ -18,9 +18,15 @@ const { validate, createPGSchema, updatePGSchema } = require('../utils/validatio
 // PUBLIC ROUTES
 // ============================================
 
+// Import AI search controller
+const aiSearchController = require('../controllers/aiSearchController');
+
 // GET /api/pg - Get all approved PGs (with search, filter, pagination)
 // Query: city, search, page, limit, sort
 router.get('/', optionalProtect, pgController.getAllPGs);
+
+// GET /api/pg/ai-search - Search PGs for AI assistant (MUST come before /:id wildcard)
+router.get('/ai-search', aiSearchController.searchPGsForAI);
 
 // ============================================
 // PROTECTED ROUTES (Owner + Admin)
@@ -29,7 +35,7 @@ router.get('/', optionalProtect, pgController.getAllPGs);
 // GET /api/pg/owner/my - Get owner's PGs (MUST come before /:id wildcard)
 router.get('/owner/my', protect, authorize('owner'), pgController.getOwnerPGs);
 
-// GET /api/pg/:id - Get single PG details (MUST come after /owner/my)
+// GET /api/pg/:id - Get single PG details (MUST come after /owner/my and /ai-search)
 router.get('/:id', pgController.getPG);
 
 // POST /api/pg - Create new PG (Owner only)

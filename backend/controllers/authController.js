@@ -18,7 +18,7 @@ exports.register = async (req, res, next) => {
     const { name, email, password, role, phone } = req.body;
 
     // Step 1: Required fields
-    if (!name || !email || !password || !role || !phone) {
+    if (!name || !email || !password || !role) {
       return res.status(400).json({
         status: 'error',
         message: 'All fields are required'
@@ -44,11 +44,19 @@ exports.register = async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Email already exists' });
     }
 
+    // Check if phone already exists
+    if (phone && phone.trim()) {
+      const phoneExists = await User.findOne({ phone: phone.trim() });
+      if (phoneExists) {
+        return res.status(400).json({ status: 'error', message: 'Phone number already registered' });
+      }
+    }
+
     // Hash password and create user
     const salt = await bcryptjs.genSalt(10);
     const hashedPassword = await bcryptjs.hash(password, salt);
 
-    await User.create({ name, email, password: hashedPassword, role, phone });
+    await User.create({ name, email, password: hashedPassword, role, phone: phone || "" });
 
     return res.status(201).json({ success: true, message: 'User registered successfully' });
 

@@ -50,7 +50,8 @@ const createPGSchema = Joi.object({
       'Wifi', 'AC', 'Bed', 'Cupboard', 'Desk', 'Attached Bathroom',
       'Common Kitchen', 'Laundry', 'Parking', 'Security', 'Food', 'Housekeeping'
     )
-  ).default([])
+  ).default([]),
+  minimumStayMonths: Joi.number().min(0).max(36).default(0)
 });
 
 const updatePGSchema = Joi.object({
@@ -70,7 +71,8 @@ const updatePGSchema = Joi.object({
       'Common Kitchen', 'Laundry', 'Parking', 'Security', 'Food', 'Housekeeping'
     )
   ),
-  isActive: Joi.boolean()
+  isActive: Joi.boolean(),
+  minimumStayMonths: Joi.number().min(0).max(36)
 });
 
 // ============================================

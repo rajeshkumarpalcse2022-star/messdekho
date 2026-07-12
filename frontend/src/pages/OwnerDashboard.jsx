@@ -167,36 +167,59 @@ export default function OwnerDashboard() {
 
           <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-soft">
             <div className="grid gap-3 p-4 md:grid-cols-2">
-              {bookings.slice(0, 4).map((booking) => (
-                <div key={booking?._id || `${booking?.user?.email || "booking"}-${booking?.checkInDate || "na"}`} className="rounded-lg border border-gray-200 p-4 transition hover:shadow-md">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-gray-900 truncate">{booking?.user?.name || "Unknown User"}</h3>
-                      <p className="text-xs text-gray-500 truncate">{booking?.user?.email || "Unknown Email"}</p>
-                      <p className="mt-2 text-sm text-gray-700">{booking?.pg?.title || "Unknown PG"}</p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {booking?.checkInDate ? new Date(booking.checkInDate).toLocaleDateString("en-IN") : "Not set"} • {booking?.numberOfDays ?? 0} nights • ₹{booking?.totalPrice?.toLocaleString("en-IN") || "0"}
-                      </p>
+              {bookings.slice(0, 4).map((booking) => {
+                const checkIn = booking?.checkInDate ? new Date(booking.checkInDate) : null;
+                const checkOut = booking?.checkOutDate ? new Date(booking.checkOutDate) : null;
+                const nights = booking?.numberOfDays ?? (checkIn && checkOut ? Math.max(1, Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24))) : 0);
+
+                return (
+                  <div key={booking?._id || `${booking?.user?.email || "booking"}-${booking?.checkInDate || "na"}`} className="rounded-xl border border-gray-200 p-4 transition hover:shadow-md">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-gray-900 truncate">{booking?.user?.name || "Unknown User"}</h3>
+                        <p className="text-xs text-gray-500 truncate">{booking?.user?.email || "Unknown Email"}</p>
+                        <p className="mt-1.5 text-sm font-medium text-gray-800">{booking?.pg?.title || "Unknown PG"}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-lg font-bold text-gray-900">₹{booking?.totalPrice?.toLocaleString("en-IN") || "0"}</div>
+                        <div className="text-[10px] text-gray-500">{nights} nights</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-2.5 text-xs">
+                      <div>
+                        <div className="font-semibold text-gray-500 uppercase tracking-wide text-[9px]">Check-in</div>
+                        <div className="mt-0.5 font-semibold text-gray-900">{checkIn ? checkIn.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Not set"}</div>
+                      </div>
+                      <div>
+                        <div className="font-semibold text-gray-500 uppercase tracking-wide text-[9px]">Check-out</div>
+                        <div className="mt-0.5 font-semibold text-gray-900">{checkOut ? checkOut.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Not set"}</div>
+                      </div>
+                    </div>
+
+                    {booking?.specialRequirements && booking.specialRequirements !== "No special requirements" && (
+                      <p className="mt-2 text-[11px] text-gray-500 italic truncate">"{booking.specialRequirements}"</p>
+                    )}
+
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => handleApprove(booking?._id)}
+                        className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition"
+                        data-testid={`approve-${booking?._id || "unknown"}`}
+                      >
+                        <Check className="h-3 w-3" /> Approve
+                      </button>
+                      <button
+                        onClick={() => handleReject(booking?._id)}
+                        className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition"
+                        data-testid={`reject-${booking?._id || "unknown"}`}
+                      >
+                        <X className="h-3 w-3" /> Reject
+                      </button>
                     </div>
                   </div>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      onClick={() => handleApprove(booking?._id)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition"
-                      data-testid={`approve-${booking?._id || "unknown"}`}
-                    >
-                      <Check className="h-3 w-3" /> Approve
-                    </button>
-                    <button
-                      onClick={() => handleReject(booking?._id)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition"
-                      data-testid={`reject-${booking?._id || "unknown"}`}
-                    >
-                      <X className="h-3 w-3" /> Reject
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

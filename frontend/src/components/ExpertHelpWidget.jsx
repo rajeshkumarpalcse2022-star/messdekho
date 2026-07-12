@@ -13,8 +13,7 @@ import { MessageCircle, Phone } from "lucide-react";
  * - Dropdown options: Chat → /support, Call → /call.
  * - Accessible (aria-expanded, aria-haspopup, keyboard Esc to close).
  */
-const AGENT_AVATAR =
-  "https://images.pexels.com/photos/31868218/pexels-photo-31868218.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=100&w=100";
+const AGENT_AVATAR = "/ai-agent.png";
 
 export const ExpertHelpWidget = () => {
   const [open, setOpen] = useState(false);
@@ -143,7 +142,7 @@ export const ExpertHelpWidget = () => {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-orange-700">
             <Phone className="h-4 w-4" />
           </span>
-          Book a call
+          Call to AI Agent
         </button>
       </motion.div>
 

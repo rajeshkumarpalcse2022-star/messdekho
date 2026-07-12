@@ -1,16 +1,37 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { ExpertHelpWidget } from "@/components/ExpertHelpWidget";
 import { useAuth } from "@/context/AuthContext";
 import { bookPG } from "@/api/booking";
 import { getToken } from "@/utils/token";
 import authService from "@/services/authService";
 import pgService from "@/services/pgService";
 import { getPGImageUrl, getPGImages } from "@/utils/pgImage";
-import { Calendar, Check, MapPin, Soup, Star, Wifi, Wind } from "lucide-react";
+import { Calendar, Check, MapPin, Soup, Star, Wifi, Wind, Users, ChevronDown } from "lucide-react";
+
+const MapView = lazy(() => import("@/components/maps/MapView"));
+
+const isValidCoord = (value) => typeof value === "number" && Number.isFinite(value);
+
+const normalizeCoordPair = (latitude, longitude) => {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+
+  if (!isValidCoord(lat) || !isValidCoord(lng)) {
+    return null;
+  }
+
+  return { lat, lng };
+};
+
+const getAvailabilityStatus = (pgItem) => {
+  const beds = Number(pgItem?.roomsAvailable ?? pgItem?.availableBeds ?? 0);
+  if (beds <= 0) return "full";
+  if (beds <= 3) return "few";
+  return "available";
+};
 
 const FACILITY_ICONS = {
   "Wi-Fi": Wifi,
@@ -37,13 +58,168 @@ export default function PGDetails() {
   const [active, setActive] = useState(0);
   const [tab, setTab] = useState("overview");
   const [checkIn, setCheckIn] = useState(() => new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10));
+  const [checkOut, setCheckOut] = useState(() => { const d = new Date(Date.now() + 86400000 * 37); return d.toISOString().slice(0, 10); });
+  const [guests, setGuests] = useState(1);
+  const [showGuestDropdown, setShowGuestDropdown] = useState(false);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSent, setBookingSent] = useState(false);
   const [specialReq, setSpecialReq] = useState('');
+  const [mapLoading, setMapLoading] = useState(true);
+  const [mapError, setMapError] = useState(null);
+  const [mapCenter, setMapCenter] = useState(null);
+  const [userLocation, setUserLocation] = useState(null);
   const safeImages = Array.isArray(pg?.images) ? pg.images.filter(Boolean) : (pg?.image ? [pg.image] : []);
   const pgImages = safeImages.length > 0 ? safeImages : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80'];
   const mainImage = pgImages[active] || pgImages[0];
   console.log('LENGTH DEBUG - pgImages:', pgImages?.length, 'active index:', active);
+
+  const selectedPgMarker = useMemo(() => {
+    if (!pg || !mapCenter) return null;
+
+    return {
+      id: pg._id || pg.id || id,
+      title: pg.title || 'Selected PG',
+      price: pg.price,
+      rating: pg.rating || pg.averageRating || 0,
+      availableBeds: pg.roomsAvailable ?? pg.availableBeds ?? 'N/A',
+      image: pgImages[0],
+      position: mapCenter,
+      status: getAvailabilityStatus(pg),
+      selected: true,
+    };
+  }, [id, mapCenter, pg, pgImages]);
+
+  const distanceText = useMemo(() => {
+    if (!mapCenter || !userLocation) return null;
+
+    const toRad = (value) => (value * Math.PI) / 180;
+    const earthRadiusKm = 6371;
+    const deltaLat = toRad(mapCenter.lat - userLocation.lat);
+    const deltaLng = toRad(mapCenter.lng - userLocation.lng);
+    const lat1 = toRad(userLocation.lat);
+    const lat2 = toRad(mapCenter.lat);
+
+    const a =
+      Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
+      Math.cos(lat1) * Math.cos(lat2) *
+      Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distanceKm = earthRadiusKm * c;
+
+    return distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m away` : `${distanceKm.toFixed(1)} km away`;
+  }, [mapCenter, userLocation]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const resolveMapCenter = async () => {
+      if (!pg) return;
+
+      const directCoords = normalizeCoordPair(pg.latitude, pg.longitude);
+      if (directCoords) {
+        if (!cancelled) {
+          setMapCenter(directCoords);
+          setMapError(null);
+          setMapLoading(false);
+        }
+        return;
+      }
+
+      const query = (pg.address || pg.location || pg.title || '').trim();
+      if (!query) {
+        if (!cancelled) {
+          setMapError('No location text or coordinates available for this PG.');
+          setMapLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const params = new URLSearchParams({
+          format: 'jsonv2',
+          q: query,
+          limit: '1',
+          addressdetails: '1',
+        });
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+          headers: {
+            Accept: 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Location lookup failed');
+        }
+
+        const results = await response.json();
+        const place = Array.isArray(results) ? results[0] : null;
+        const lat = Number(place?.lat);
+        const lng = Number(place?.lon);
+
+        if (!isValidCoord(lat) || !isValidCoord(lng)) {
+          throw new Error('Invalid coordinates returned for this PG');
+        }
+
+        if (!cancelled) {
+          setMapCenter({ lat, lng });
+          setMapError(null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMapError(error?.message || 'Unable to resolve PG location.');
+        }
+      } finally {
+        if (!cancelled) {
+          setMapLoading(false);
+        }
+      }
+    };
+
+    resolveMapCenter();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pg]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!navigator?.geolocation) {
+      return undefined;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (cancelled) return;
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+      },
+      () => {
+        if (!cancelled) {
+          setUserLocation(null);
+        }
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 300000,
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showGuestDropdown) return;
+    const handleClickOutside = () => setShowGuestDropdown(false);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [showGuestDropdown]);
 
   // Calculate pricing breakdown
   const calculatePricing = () => {
@@ -52,10 +228,22 @@ export default function PGDetails() {
     const monthlyRent = pg.price || 0;
     const dailyRent = Math.round(monthlyRent / 30);
     
+    const minimumStayMonths = pg?.minimumStayMonths || 0;
+    let effectiveCheckOut;
+    
+    if (minimumStayMonths > 0) {
+      // Auto-calculated checkout based on minimum stay
+      const d = new Date(checkIn);
+      d.setMonth(d.getMonth() + minimumStayMonths);
+      effectiveCheckOut = d.toISOString().slice(0, 10);
+    } else {
+      effectiveCheckOut = checkOut;
+    }
+    
     const moveInDate = new Date(checkIn);
-    const today = new Date();
-    const diffTime = Math.abs(moveInDate - today);
-    const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const moveOutDate = new Date(effectiveCheckOut);
+    const diffTime = Math.abs(moveOutDate - moveInDate);
+    const totalDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
     
     const stayPrice = dailyRent * totalDays;
     const refundableDeposit = 1000;
@@ -67,7 +255,9 @@ export default function PGDetails() {
       totalDays,
       stayPrice,
       refundableDeposit,
-      totalPrice
+      totalPrice,
+      effectiveCheckOut,
+      minimumStayMonths
     };
   };
 
@@ -195,16 +385,21 @@ export default function PGDetails() {
     const guestPhone = user.phone || '0000000000';
 
     const checkin = new Date(checkIn);
-    
-    // Calculate checkOutDate with realistic stay duration (30 days default)
-    const defaultStayDays = 30;
-    const checkOutDate = new Date(checkin);
-    checkOutDate.setDate(checkOutDate.getDate() + defaultStayDays);
+    // Use effective checkout from pricing (handles minimum stay auto-calc)
+    const minimumStayMonths = pg?.minimumStayMonths || 0;
+    let effectiveCheckOutDate;
+    if (minimumStayMonths > 0) {
+      const d = new Date(checkin);
+      d.setMonth(d.getMonth() + minimumStayMonths);
+      effectiveCheckOutDate = d;
+    } else {
+      effectiveCheckOutDate = new Date(checkOut);
+    }
 
     const payload = {
       pgId: pg._id || pg.id,
       checkInDate: checkin.toISOString(),
-      checkOutDate: checkOutDate.toISOString(),
+      checkOutDate: effectiveCheckOutDate.toISOString(),
       roomsBooked,
       guestName,
       guestEmail,
@@ -213,7 +408,7 @@ export default function PGDetails() {
     };
 
     console.log('BOOKING PAYLOAD:', payload);
-    console.log('DEBUG - checkInDate:', checkin.toISOString(), 'checkOutDate:', checkOutDate.toISOString());
+    console.log('DEBUG - checkInDate:', checkin.toISOString(), 'checkOutDate:', effectiveCheckOutDate.toISOString());
 
     setBookingLoading(true);
     try {
@@ -279,7 +474,7 @@ export default function PGDetails() {
     <div className="bg-[#F9FAFB]">
       <Navbar />
       <section className="mx-auto max-w-7xl px-5 py-10 lg:px-8" data-testid={`pg-details-${pg?.id || 'loading'}`}>
-        <button onClick={() => { /* DEBUG: nav disabled */ console.log('DEBUG: PGDetails back nav suppressed'); }} className="text-sm font-semibold text-gray-500 hover:text-emerald-700" data-testid="back-btn">
+        <button onClick={() => nav(-1)} className="text-sm font-semibold text-gray-500 hover:text-emerald-700" data-testid="back-btn">
           ← Back
         </button>
 
@@ -340,6 +535,55 @@ export default function PGDetails() {
             </div>
 
             <div className="mt-6">
+                <div className="mb-8 space-y-4">
+                  <div>
+                    <h2 className="font-heading text-xl font-bold text-gray-900">Location</h2>
+                  </div>
+
+                {mapLoading ? (
+                  <div className="flex min-h-[420px] items-center justify-center rounded-[28px] border border-dashed border-gray-300 bg-white px-6 text-center shadow-sm">
+                    <div className="max-w-sm space-y-3">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 shadow-sm">
+                        <MapPin className="h-5 w-5" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-gray-900">Loading map...</h3>
+                      <p className="text-sm text-gray-500">Resolving PG location and preparing the map view.</p>
+                    </div>
+                  </div>
+                ) : mapError && !mapCenter ? (
+                  <div className="flex min-h-[240px] items-center justify-center rounded-[28px] border border-red-200 bg-red-50 px-6 text-center">
+                    <div className="max-w-sm space-y-3">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-red-600 shadow-sm">
+                        <MapPin className="h-5 w-5" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-red-900">Map unavailable</h3>
+                      <p className="text-sm text-red-700">{mapError}</p>
+                    </div>
+                  </div>
+                ) : mapCenter ? (
+                  <Suspense fallback={
+                    <div className="flex min-h-[420px] items-center justify-center rounded-[28px] border border-dashed border-gray-300 bg-white px-6 text-center shadow-sm">
+                      <div className="max-w-sm space-y-3">
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 shadow-sm">
+                          <MapPin className="h-5 w-5" />
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900">Preparing map...</h3>
+                        <p className="text-sm text-gray-500">Leaflet is loading only for this page.</p>
+                      </div>
+                    </div>
+                  }>
+                    <MapView
+                      center={mapCenter}
+                      zoom={15}
+                      markers={selectedPgMarker ? [selectedPgMarker] : []}
+                      userLocation={userLocation}
+                      height={460}
+                      onViewDetails={() => nav(`/pg/${id}`)}
+                    />
+                  </Suspense>
+                ) : null}
+              </div>
+
               {tab === "overview" && (
                 <div className="space-y-5">
                   <p className="text-gray-700 leading-relaxed">{pg?.description || 'No description available'}</p>
@@ -428,27 +672,100 @@ export default function PGDetails() {
           </div>
 
           {/* Booking card */}
-          <aside className="h-fit rounded-2xl border border-gray-100 bg-white p-6 shadow-soft lg:sticky lg:top-24" data-testid="booking-card">
+          <aside className="h-fit rounded-[20px] border border-gray-200 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.06)] lg:sticky lg:top-24" data-testid="booking-card">
+            {pg?.minimumStayMonths > 0 && (
+              <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-medium text-amber-700">
+                <svg className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                Minimum stay: {pg.minimumStayMonths} month(s)
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <span className="font-heading text-3xl font-bold text-gray-900">₹{(pg?.price || 0).toLocaleString("en-IN")}</span>
               <span className="pb-1 text-sm text-gray-500">/ month</span>
             </div>
             {canBook ? (
               <>
-                <div className="mt-4 space-y-3">
-                  <label className="block">
-                    <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-gray-500">
-                      <Calendar className="h-3.5 w-3.5" /> Move-in
+                {/* Date Picker - Modern Style */}
+                <div className="mt-5 rounded-2xl border border-gray-300 overflow-hidden">
+                  <div className={`grid ${pricing?.minimumStayMonths > 0 ? 'grid-cols-1' : 'grid-cols-2 divide-x divide-gray-300'}`}>
+                    <label className="block cursor-pointer px-4 py-3 hover:bg-gray-50 transition">
+                      <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">Check-in</div>
+                      <input
+                        type="date"
+                        value={checkIn}
+                        onChange={(e) => setCheckIn(e.target.value)}
+                        min={new Date().toISOString().slice(0, 10)}
+                        className="mt-1 w-full cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 outline-none [color-scheme:light] [&::-webkit-calendar-picker-icon]:hidden"
+                        data-testid="booking-checkin"
+                      />
+                    </label>
+                    {pricing?.minimumStayMonths > 0 ? (
+                      <div className="border-t border-gray-300 px-4 py-3 bg-gray-50">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">Auto Checkout</div>
+                        <div className="mt-1 text-sm font-semibold text-gray-900">
+                          {pricing.effectiveCheckOut ? new Date(pricing.effectiveCheckOut + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-amber-600 font-medium">
+                          {pricing?.minimumStayMonths} month(s) minimum stay
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="block cursor-pointer px-4 py-3 hover:bg-gray-50 transition">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">Checkout</div>
+                        <input
+                          type="date"
+                          value={checkOut}
+                          onChange={(e) => setCheckOut(e.target.value)}
+                          min={checkIn || new Date().toISOString().slice(0, 10)}
+                          className="mt-1 w-full cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 outline-none [color-scheme:light] [&::-webkit-calendar-picker-icon]:hidden"
+                          data-testid="booking-checkout"
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <div className="border-t border-gray-300">
+                    <div className="relative px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowGuestDropdown(!showGuestDropdown)}
+                        className="flex w-full items-center justify-between text-left"
+                      >
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">Guests</div>
+                          <div className="mt-1 text-sm font-semibold text-gray-900">{guests} {guests === 1 ? 'guest' : 'guests'}</div>
+                        </div>
+                        <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${showGuestDropdown ? 'rotate-180' : ''}`} />
+                      </button>
                     </div>
-                    <input
-                      type="date"
-                      value={checkIn}
-                      onChange={(e) => setCheckIn(e.target.value)}
-                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40"
-                      data-testid="booking-checkin"
-                    />
-                  </label>
+                    {showGuestDropdown && (
+                      <div className="relative mx-4 mb-3 rounded-xl border border-gray-200 bg-white p-4 shadow-lg">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-700">Guests</span>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); setGuests(Math.max(1, guests - 1)); }}
+                              className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 text-base font-medium text-gray-600 hover:border-gray-400 disabled:opacity-40"
+                              disabled={guests <= 1}
+                            >
+                              −
+                            </button>
+                            <span className="w-6 text-center text-sm font-semibold">{guests}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); setGuests(Math.min(10, guests + 1)); }}
+                              className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 text-base font-medium text-gray-600 hover:border-gray-400 disabled:opacity-40"
+                              disabled={guests >= 10}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
                 <label className="mt-4 block">
                   <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-gray-500">Special requirements</div>
                   <textarea
@@ -460,6 +777,12 @@ export default function PGDetails() {
                   />
                 </label>
                 <div className="mt-5 space-y-2 border-t border-dashed border-gray-200 pt-4 text-sm">
+                  {pricing?.minimumStayMonths > 0 && (
+                    <div className="flex justify-between text-amber-700 font-medium">
+                      <span>Minimum Stay</span>
+                      <span>{pricing.minimumStayMonths} month(s)</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-600">
                     <span>Monthly rent</span>
                     <span>₹{pricing?.monthlyRent?.toLocaleString("en-IN") || "0"}</span>
@@ -472,6 +795,12 @@ export default function PGDetails() {
                     <span>Stay duration</span>
                     <span>{pricing?.totalDays || "0"} days</span>
                   </div>
+                  {pricing?.minimumStayMonths > 0 && pricing?.effectiveCheckOut && (
+                    <div className="flex justify-between text-gray-600">
+                      <span>Est. Checkout</span>
+                      <span>{new Date(pricing.effectiveCheckOut + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between font-semibold text-gray-900">
                     <span>Stay price</span>
                     <span>₹{pricing?.stayPrice?.toLocaleString("en-IN") || "0"}</span>
@@ -492,7 +821,7 @@ export default function PGDetails() {
                 <button
                   onClick={handleBook}
                   disabled={bookingLoading || bookingSent}
-                  className="mt-6 w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                  className="mt-6 w-full rounded-full bg-emerald-700 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
                   data-testid="book-now-btn"
                 >
                   {bookingLoading ? 'Processing...' : bookingSent ? 'Booking Pending' : user ? 'Request to book' : 'Login to book'}
@@ -508,7 +837,6 @@ export default function PGDetails() {
         </div>
       </section>
       <Footer />
-      <ExpertHelpWidget />
     </div>
   );
 }
